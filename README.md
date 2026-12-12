@@ -52,6 +52,6 @@ role changes.
 
 ## Contact
 
-Open an issue on the repository closest to your use case. For security reports,
-use the repository's private advisory link instead of a public issue. I work in
-English and Arabic.
+For backend or developer-tooling work, open an issue on the repository closest
+to the problem. For security reports, use the repository's private advisory
+link instead of a public issue. I work in English and Arabic.
