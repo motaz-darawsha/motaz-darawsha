@@ -1,11 +1,15 @@
 # Motaz Darawsha
 
-Backend engineer building developer tooling for people who have to operate it:
+Backend engineer building developer tooling in Node.js, TypeScript and Java:
 an MCP gateway for Google Colab, Discord presence tooling, and read-only
-Minecraft APIs. I work in Node.js, TypeScript and Java, and write documentation
-in English and Arabic.
+Minecraft APIs. I write the documentation in English and Arabic.
 
 ## Public work
+
+If you are not sure where to start, open **Colabridge**. It is the most complete
+example of the work: protocol handling, stored state, file transfer and
+deployment in one repository. All five projects are public, under MIT or
+Apache-2.0.
 
 | Project | What it does | Stack | Start here if |
 | --- | --- | --- | --- |
@@ -20,12 +24,12 @@ in English and Arabic.
 - **Protocol work.** Colabridge implements MCP JSON-RPC over SSE, OAuth 2.0 with
   PKCE, encrypted token storage, and resumable execution against Google's
   stateless endpoint.
-- **Failure handling you can inspect.** afk-bot uses backoff with jitter, a
-  sliding-window cap and health checks. Colabridge returns a resumable execution
-  ID instead of losing a long-running job.
-- **Documentation as part of the product.** Netra ships an OpenAPI contract,
-  bilingual guides, a platform switcher, and a release gate that lists what is
-  not ready.
+- **Failure handling.** afk-bot uses exponential backoff with jitter, a
+  sliding-window attempt cap and periodic health checks. Colabridge returns an
+  execution ID you can reattach to instead of losing a long-running job.
+- **Bilingual documentation.** Netra ships an OpenAPI contract, English and
+  Arabic guides, a platform switcher, and a status document that lists the
+  missing integration and security work.
 - **Operational defaults.** Loopback listeners, constant-time token comparison,
   systemd and Docker templates, and CI in every repository.
 
@@ -43,9 +47,9 @@ in English and Arabic.
 ## Status
 
 Last reviewed 2026-12-12. Colabridge 1.0.1 and discord-vr-status 1.0.0 are the
-most recent releases. Netra API is a preview, not production-ready; its release
-gate lists the remaining integration and security work. afk-bot is the
-longest-running project.
+most recent releases. Netra API is a preview, not production-ready; its status
+document lists the remaining integration and security work. afk-bot is the
+oldest of the five, first pushed in October 2026.
 
 I review this page when a project ships a release, changes status, or when my
 role changes.
