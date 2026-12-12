@@ -6,18 +6,17 @@ Minecraft APIs. I write the documentation in English and Arabic.
 
 ## Public work
 
-If you are not sure where to start, open **Colabridge**. It is the most complete
-example of the work: protocol handling, stored state, file transfer and
-deployment in one repository. All five projects are public, under MIT or
-Apache-2.0.
+If you are not sure where to start, open **Colabridge**. It covers the full
+path: protocol handling, stored state, file transfer and deployment in one
+repository. All five projects are public, licensed MIT or Apache-2.0.
 
 | Project | What it does | Stack | Start here if |
 | --- | --- | --- | --- |
 | **[Colabridge](https://github.com/motaz-darawsha/colabridge)** | Self-hosted MCP gateway for Google Colab. A bearer-authenticated endpoint in front of Google's stateless MCP server, with encrypted OAuth, persistent GPU runtimes and resumable Python execution. | Node.js · Express 5 · SQLite · OAuth 2.0 · MCP | you want to use Colab from Mistral, Claude, Cursor or another MCP client |
 | **[discord-vr-status](https://github.com/motaz-darawsha/discord-vr-status)** | Adds Discord's VR headset indicator from a headless account session or a zero-dependency discord.js module. Ships ESM and CommonJS with type definitions. | TypeScript · OAuth 2.0 + PKCE · WebSocket | you want the presence feature without rewriting an existing bot |
 | **[Netra API](https://github.com/motaz-darawsha/netra-api)** | Read-only REST API plugins for Paper and Velocity Minecraft servers. Bearer auth, OpenAPI contract, loopback listener by default. | Java 21/25 · Gradle · JUnit 5 · OpenAPI | you run a Minecraft server and want a small read-only API |
-| **[Netra docs](https://github.com/motaz-darawsha/netra-api-docs)** | Bilingual English and Arabic documentation with a platform switcher and a simulated playground. Zero-dependency static build on GitHub Pages. | HTML · CSS · JavaScript · GitHub Pages | you want to read the API before installing a plugin |
-| **[afk-bot](https://github.com/motaz-darawsha/afk-bot)** | Discord voice bot that stays connected around the clock. Rate-limited rejoin with exponential backoff and jitter, health checks, guarded handlers. | Node.js · discord.js · Docker | you need a voice presence bot that survives drops |
+| **[Netra docs](https://github.com/motaz-darawsha/netra-api-docs)** | Bilingual English and Arabic documentation with a platform switcher and a simulated playground. Static build on GitHub Pages. | HTML · CSS · JavaScript · GitHub Pages | you want to read the API before installing a plugin |
+| **[afk-bot](https://github.com/motaz-darawsha/afk-bot)** | Discord voice bot that stays in a channel 24/7. Rate-limited rejoin with exponential backoff and jitter, health checks, guarded handlers. | Node.js · discord.js · Docker | you need a voice presence bot that rejoins after kicks or disconnects |
 
 ## What the public repositories demonstrate
 
@@ -30,7 +29,7 @@ Apache-2.0.
 - **Bilingual documentation.** Netra ships an OpenAPI contract, English and
   Arabic guides, a platform switcher, and a status document that lists the
   missing integration and security work.
-- **Operational defaults.** Loopback listeners, constant-time token comparison,
+- **Operational choices.** Loopback listeners, constant-time token comparison,
   systemd and Docker templates, and CI in every repository.
 
 ## Toolbox
