@@ -1,65 +1,57 @@
-<div align="center">
-  <img src="./assets/header.svg" width="100%" alt="Motaz Darawsha — backend engineer"/>
-</div>
+# Motaz Darawsha
 
-<br/>
+Backend engineer building developer tooling for people who have to operate it:
+an MCP gateway for Google Colab, Discord presence tooling, and read-only
+Minecraft APIs. I work in Node.js, TypeScript and Java, and write documentation
+in English and Arabic.
 
-I build backends that stay up and interfaces people can actually use. Most of my
-work is **Node.js + TypeScript**: Discord bots, commerce APIs, and the deployment
-around them.
+## Public work
 
-In practice that means append-only ledgers instead of editable balances, queues
-with retries instead of fire-and-forget, and Arabic/English products that read
-right in both directions.
-
-## Selected work
-
-| Project | What it is | Built with | |
+| Project | What it does | Stack | Start here if |
 | --- | --- | --- | --- |
-| **[afk-bot](https://github.com/motaz-darawsha/afk-bot)** | Keeps a Discord voice channel occupied 24/7 and rejoins after kicks or drops — exponential backoff with jitter, a sliding-window attempt cap, health checks, and crash-guarded handlers. | JavaScript · discord.js · Docker | Public |
-| **SawwaSouq** | Bilingual storefront for a Jordanian shop: catalog, cart, shipping zones, coupons, order tracking and a full admin console. PayPal Orders v2 plus manual CliQ with private receipt uploads. | Next.js 16 · Express 5 · PostgreSQL · Drizzle · PayPal · WorkOS | Private |
-| **RateBot** | Staff-rating platform shared by a Discord bot and a web dashboard. Ratings, points and outbound messages are committed transactionally through an append-only ledger and an outbox, so balances are always derivable from history. | TypeScript · CommandKit · discord.js · PostgreSQL · Next.js | Private |
-| **NashmiMC bots** | A document-grounded support agent with staff handoff and ticket lifecycle, and a player-card bot that renders branded PNGs on worker threads. | TypeScript · discord.js · SQLite · canvas rendering | Private |
-| **imotaz.com** | Personal site built around a real-time 3D robot companion, with instant Arabic/English switching and a live bot-command tester. | Next.js 16 · React 19 · React Three Fiber · Tailwind 4 | Private |
+| **[Colabridge](https://github.com/motaz-darawsha/colabridge)** | Self-hosted MCP gateway for Google Colab. A bearer-authenticated endpoint in front of Google's stateless MCP server, with encrypted OAuth, persistent GPU runtimes and resumable Python execution. | Node.js · Express 5 · SQLite · OAuth 2.0 · MCP | you want to use Colab from Mistral, Claude, Cursor or another MCP client |
+| **[discord-vr-status](https://github.com/motaz-darawsha/discord-vr-status)** | Adds Discord's VR headset indicator from a headless account session or a zero-dependency discord.js module. Ships ESM and CommonJS with type definitions. | TypeScript · OAuth 2.0 + PKCE · WebSocket | you want the presence feature without rewriting an existing bot |
+| **[Netra API](https://github.com/motaz-darawsha/netra-api)** | Read-only REST API plugins for Paper and Velocity Minecraft servers. Bearer auth, OpenAPI contract, loopback listener by default. | Java 21/25 · Gradle · JUnit 5 · OpenAPI | you run a Minecraft server and want a small read-only API |
+| **[Netra docs](https://github.com/motaz-darawsha/netra-api-docs)** | Bilingual English and Arabic documentation with a platform switcher and a simulated playground. Zero-dependency static build on GitHub Pages. | HTML · CSS · JavaScript · GitHub Pages | you want to read the API before installing a plugin |
+| **[afk-bot](https://github.com/motaz-darawsha/afk-bot)** | Discord voice bot that stays connected around the clock. Rate-limited rejoin with exponential backoff and jitter, health checks, guarded handlers. | Node.js · discord.js · Docker | you need a voice presence bot that survives drops |
 
-## How I work
+## What the public repositories demonstrate
 
-- **State you can rebuild.** Money and points live in append-only records; balances
-  are sums, not fields someone can overwrite.
-- **Failures stay visible.** Retries with backoff, outboxes, health checks and audit
-  logs — a dropped message delays delivery, it never erases the record.
-- **Trust the server, not the client.** Roles, sessions, prices and permissions are
-  resolved and re-checked server-side; money is integer fils, never floats.
-- **Bilingual is a requirement, not a translation layer.** Arabic-first layouts,
-  RTL/LTR switching and copy that reads naturally in both.
+- **Protocol work.** Colabridge implements MCP JSON-RPC over SSE, OAuth 2.0 with
+  PKCE, encrypted token storage, and resumable execution against Google's
+  stateless endpoint.
+- **Failure handling you can inspect.** afk-bot uses backoff with jitter, a
+  sliding-window cap and health checks. Colabridge returns a resumable execution
+  ID instead of losing a long-running job.
+- **Documentation as part of the product.** Netra ships an OpenAPI contract,
+  bilingual guides, a platform switcher, and a release gate that lists what is
+  not ready.
+- **Operational defaults.** Loopback listeners, constant-time token comparison,
+  systemd and Docker templates, and CI in every repository.
 
 ## Toolbox
 
 | | |
 | --- | --- |
-| **Languages** | TypeScript · JavaScript · SQL |
-| **Backend** | Node.js · Express 5 · Drizzle ORM · PostgreSQL · SQLite |
-| **Discord** | discord.js 14 · CommandKit · @discordjs/voice · FFmpeg |
-| **Frontend** | Next.js 16 · React 19 · Tailwind CSS 4 · Zustand |
-| **Ops** | systemd · Caddy · Docker · GitHub Actions · pg_dump backups |
-| **Testing** | Vitest · Supertest · Playwright |
+| Languages | TypeScript · JavaScript · Java · SQL |
+| Backend | Node.js · Express 5 · SQLite · PostgreSQL · OAuth 2.0 · MCP |
+| Discord | discord.js 14 · @discordjs/voice · WebSocket |
+| Minecraft | Paper API · Velocity API · Gradle · JUnit 5 |
+| Docs | Semantic HTML · CSS · vanilla JavaScript · GitHub Pages |
+| Ops | systemd · nginx · Caddy · Docker · GitHub Actions |
 
-<br/>
+## Status
 
-<div align="center">
-  <img src="./assets/status.svg" width="100%" alt="Currently: SawwaSouq in production, RateBot v1.1 released"/>
-</div>
+Last reviewed 2026-12-12. Colabridge 1.0.1 and discord-vr-status 1.0.0 are the
+most recent releases. Netra API is a preview, not production-ready; its release
+gate lists the remaining integration and security work. afk-bot is the
+longest-running project.
 
-<br/>
+I review this page when a project ships a release, changes status, or when my
+role changes.
 
 ## Contact
 
-Backend work, Discord tooling, or a store that needs to actually ship — open an
-issue on any of these repos or reach me at
-**[github.com/motaz-darawsha](https://github.com/motaz-darawsha)**.
-
-<br/>
-
-<div align="center">
-  <img src="./assets/footer.svg" width="100%" alt="clear modules, visible failures, measured changes"/>
-</div>
+Open an issue on the repository closest to your use case. For security reports,
+use the repository's private advisory link instead of a public issue. I work in
+English and Arabic.
