@@ -30,7 +30,7 @@ repository. All five projects are public, licensed MIT or Apache-2.0.
   Arabic guides, a platform switcher, and a status document that lists the
   missing integration and security work.
 - **Operational choices.** Loopback listeners, constant-time token comparison,
-  systemd and Docker templates, and CI in every repository.
+  systemd and Docker templates, and automated builds in every repository.
 
 ## Toolbox
 
