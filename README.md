@@ -1,8 +1,9 @@
 # Motaz Darawsha
 
-Backend engineer. I build self-hosted developer tools in Node.js and TypeScript:
-an MCP gateway for Google Colab, and Discord presence tooling. I write the
-documentation in English and Arabic.
+Backend engineer. I build self-hosted developer tools in Node.js and TypeScript
+for developers and teams who want to run the service themselves: an MCP gateway
+for Google Colab, and Discord presence tooling. I write the documentation in
+English and Arabic.
 
 If you are not sure where to start, open [Colabridge](https://github.com/motaz-darawsha/colabridge).
 It covers protocol handling, stored state, file transfer and deployment in one
