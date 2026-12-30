@@ -290,9 +290,8 @@ function scanAnimated(svg, rules) {
 async function gateMotion(files) {
   const issues = [];
   let totalLoops = 0;
-  let totalAppears = 0;
-  let maxLoopDelay = 0;
-  let maxLoopFile = "";
+  let maxPhase = 0;
+  let maxPhaseFile = "";
   for (const file of files) {
     const svg = await fs.readFile(path.join(CARDS_DIR, file), "utf8");
     const styleMatch = /<style>([\s\S]*?)<\/style>/.exec(svg);
@@ -308,35 +307,24 @@ async function gateMotion(files) {
     ) {
       issues.push(`${file}: reduced-motion rule missing or incomplete`);
     }
+    if (/--d:/.test(svg) || /class="in"/.test(svg)) {
+      issues.push(`${file}: entrance wrapper/delay remains (content must be visible immediately)`);
+    }
 
     const keyframes = parseKeyframes(css);
-    if (keyframes.has("out")) {
-      issues.push(`${file}: fade-out keyframes are not allowed (content must never disappear)`);
-    }
+    if (keyframes.has("out")) issues.push(`${file}: fade-out keyframes are not allowed`);
+    if (keyframes.has("appear")) issues.push(`${file}: entrance fade keyframes are not allowed`);
+    if (keyframes.size === 0) issues.push(`${file}: no loop keyframes`);
 
-    const appear = keyframes.get("appear");
-    if (!appear) {
-      issues.push(`${file}: missing appear keyframes`);
-    } else {
-      const props = new Set();
-      for (const decls of appear.values()) for (const [prop] of decls) props.add(prop);
-      const illegal = [...props].filter((prop) => prop !== "opacity");
-      if (illegal.length) issues.push(`${file}: appear animates non-opacity properties (${illegal.join(",")})`);
-      const op = (pct) => (appear.get(pct) || []).find(([prop]) => prop === "opacity")?.[1];
-      if (op(0) !== "0" || op(100) !== "1") {
-        issues.push(`${file}: appear must fade opacity 0 -> 1 once`);
-      }
-    }
-
-    // Loop keyframes must be seamless, transform-only and never touch opacity.
+    // Every keyframe set must be a seamless transform-only continuous loop.
+    // Opacity is forbidden in keyframes so nothing can ever appear/disappear.
     const loopNames = new Set();
     for (const [name, frames] of keyframes) {
-      if (name === "appear") continue;
       loopNames.add(name);
       const props = new Set();
       for (const decls of frames.values()) for (const [prop] of decls) props.add(prop);
       if (props.has("opacity")) {
-        issues.push(`${file}: @keyframes ${name} animates opacity (looping content would disappear)`);
+        issues.push(`${file}: @keyframes ${name} animates opacity (content must never appear/disappear)`);
       }
       const illegal = [...props].filter((prop) => !["transform", "animation-timing-function", "opacity"].includes(prop));
       if (illegal.length) {
@@ -369,7 +357,7 @@ async function gateMotion(files) {
       const anim = decls.find(([prop]) => prop === "animation")?.[1];
       const delayDecl = decls.find(([prop]) => prop === "animation-delay")?.[1];
       if (delayDecl != null) {
-        if (/^-|(^|[\s,(])-\d/.test(delayDecl)) issues.push(`${file}: negative animation-delay (${delayDecl})`);
+        if (/^-|(^|[\s,(])-\d/.test(delayDecl)) issues.push(`${file}: literal negative animation-delay (${delayDecl})`);
         if (/\+/.test(delayDecl)) issues.push(`${file}: untrimmed + in animation-delay (${delayDecl})`);
       }
       if (!anim) continue;
@@ -380,78 +368,46 @@ async function gateMotion(files) {
       }
       const duration = Number(/(?:^|\s)([0-9.]+)s(?:\s|$)/.exec(anim)?.[1]);
       const infinite = /\binfinite\b/.test(anim);
-      const kind = name === "appear" ? "appear" : "loop";
-      if (kind === "appear") {
-        if (infinite) issues.push(`${file}: appear animation must run once, not infinite`);
-        if (!(duration > 0 && duration <= 1)) issues.push(`${file}: appear duration ${duration}s must be <= 1s`);
-      } else {
-        if (duration !== 12) issues.push(`${file}: loop animation "${anim}" is not 12s`);
-        if (!infinite) issues.push(`${file}: loop animation "${anim}" is not infinite`);
-        if (!loopNames.has(name)) issues.push(`${file}: loop animation "${name}" has no valid keyframes`);
-      }
-      rules.push({ selectors, animationName: name, kind });
+      if (duration !== 12) issues.push(`${file}: animation "${anim}" is not 12s`);
+      if (!infinite) issues.push(`${file}: animation "${anim}" is not infinite`);
+      rules.push({ selectors, animationName: name });
     }
 
     const animated = scanAnimated(svg, rules);
     if (animated.length === 0) issues.push(`${file}: no animated elements found`);
     let loops = 0;
-    let appears = 0;
     const loopDelays = new Set();
-    const appearDelays = new Set();
     for (const el of animated) {
       if (el.matched.length !== 1) {
         issues.push(`${file}: <${el.tag}> matched ${el.matched.length} animation rules`);
         continue;
       }
-      const rule = el.matched[0];
-      if (rule.kind === "appear") {
-        appears += 1;
-        let delay = el.dDelay;
-        if (delay == null) {
-          if (!el.classes.includes("scene")) {
-            issues.push(`${file}: appear element <${el.tag}> is missing --d delay`);
-            continue;
-          }
-          delay = 0;
-        }
-        if (delay < 0) issues.push(`${file}: negative appear delay ${delay}s`);
-        if (delay > 1 + 1e-9) issues.push(`${file}: appear delay ${delay}s exceeds 1s`);
-        if (el.lDelay != null) issues.push(`${file}: appear element also carries --l`);
-        appearDelays.add(delay);
-      } else {
-        loops += 1;
-        if (el.lDelay == null) {
-          issues.push(`${file}: loop element <${el.tag}> is missing --l delay`);
-          continue;
-        }
-        const delay = el.lDelay;
-        if (delay < 0) issues.push(`${file}: negative loop delay ${delay}s`);
-        if (delay > 2 + 1e-9) issues.push(`${file}: loop delay ${delay}s exceeds 2s`);
-        if (el.dDelay != null) issues.push(`${file}: loop element also carries --d`);
-        loopDelays.add(delay);
-        if (delay > maxLoopDelay) {
-          maxLoopDelay = delay;
-          maxLoopFile = file;
-        }
+      loops += 1;
+      if (el.lDelay == null) {
+        issues.push(`${file}: loop element <${el.tag}> is missing --l phase offset`);
+        continue;
+      }
+      const delay = el.lDelay;
+      if (delay > 0) issues.push(`${file}: positive loop delay ${delay}s makes motion start late`);
+      if (delay < -2 - 1e-9) issues.push(`${file}: loop phase offset ${delay}s exceeds -2s`);
+      if (el.dDelay != null) issues.push(`${file}: loop element also carries --d`);
+      loopDelays.add(delay);
+      if (Math.abs(delay) > maxPhase) {
+        maxPhase = Math.abs(delay);
+        maxPhaseFile = file;
       }
     }
     totalLoops += loops;
-    totalAppears += appears;
     if (loops < 2) issues.push(`${file}: only ${loops} continuous loop element(s)`);
     if (loops > 20) issues.push(`${file}: ${loops} loop elements exceeds the 20-element performance budget`);
-    if (appears < loops + 1) issues.push(`${file}: ${loops} loops need entrance wrappers plus the scene fade`);
-    if (loopDelays.size < 2) issues.push(`${file}: loop stagger missing (only ${loopDelays.size} distinct delay)`);
-    if (appearDelays.size < 2) issues.push(`${file}: entrance stagger missing (only ${appearDelays.size} distinct delay)`);
+    if (loopDelays.size < 2) issues.push(`${file}: loop stagger missing (only ${loopDelays.size} distinct phase)`);
   }
   if (totalLoops > 160) {
     issues.push(`total loop elements ${totalLoops} exceeds the 160-element performance budget`);
   }
-  if (totalAppears > 200) {
-    issues.push(`total entrance elements ${totalAppears} exceeds the 200-element budget`);
-  }
   issues.forEach(fail);
   console.log(
-    `Gate 4 motion audit: ${issues.length} issues (${files.length} SVGs, ${totalLoops} continuous loops + ${totalAppears} one-shot entrances; budget 160 loops / 20 per card; all loops 12s infinite, transform-only, seamless 0%=100%, no opacity; appear is one-shot opacity 0->1; max loop delay ${maxLoopDelay.toFixed(3)}s in ${maxLoopFile} <= 2s; nothing fades out)`,
+    `Gate 4 motion audit: ${issues.length} issues (${files.length} SVGs, ${totalLoops} continuous loops; budget 160 / 20 per card; all 12s infinite, transform-only, seamless 0%=100%, zero opacity animation, no appear/out; every loop starts at frame 0 with zero/negative phase offset <= 2s; max phase ${maxPhase.toFixed(3)}s in ${maxPhaseFile})`,
   );
 }
 

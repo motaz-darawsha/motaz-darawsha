@@ -21,7 +21,7 @@ export function fmt(value) {
 export function sec(value) {
   if (!value) return "0s";
   const rounded = Math.round(value * 1000) / 1000;
-  return `${String(rounded).replace(/^0\./, ".")}s`;
+  return `${String(rounded).replace(/^(-?)0\./, "$1.")}s`;
 }
 
 // Every animated element carries style="--d:<seconds>". All motion is 12s.

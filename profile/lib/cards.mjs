@@ -3,18 +3,16 @@ import { EASE } from "./theme.mjs";
 import { escText, fmt, sec, text, textWidth, wrapText } from "./svg.mjs";
 
 // ---------------------------------------------------------------------------
-// Motion. Cards fade in once (appear), then every animated group runs a
-// seamless 12s infinite transform loop. Loops never touch opacity and their
-// 0% and 100% frames are identical, so content never disappears or resets.
-// ---------------------------------------------------------------------------
-const APPEAR = `@keyframes appear{0%{opacity:0}100%{opacity:1}}`;
-
+// Motion. Cards are visible from the first frame: no entrance fade and no
+// fade-out. Every animated group runs a seamless 12s infinite transform loop,
+// starting at frame 0 via a negative phase offset, and never touches opacity,
+// so nothing waits and nothing hides or resets.
 const K = {
-  bob: `@keyframes bob{0%,100%{transform:translateY(0);animation-timing-function:${EASE.momentum}}50%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}}`,
-  bobS: `@keyframes bobS{0%,100%{transform:translateY(0);animation-timing-function:${EASE.momentum}}50%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}}`,
-  sway: `@keyframes sway{0%,100%{transform:translateX(0);animation-timing-function:${EASE.gravity}}50%{transform:translateX(4px);animation-timing-function:${EASE.spring}}}`,
-  swayS: `@keyframes swayS{0%,100%{transform:translateX(0);animation-timing-function:${EASE.gravity}}50%{transform:translateX(2.5px);animation-timing-function:${EASE.spring}}}`,
-  spin: `@keyframes spin{0%,100%{transform:rotate(0);animation-timing-function:${EASE.gravity}}50%{transform:rotate(14deg);animation-timing-function:${EASE.spring}}}`,
+  bob: `@keyframes bob{0%{transform:translateY(0);animation-timing-function:${EASE.momentum}}25%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}50%{transform:translateY(0);animation-timing-function:${EASE.momentum}}75%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0)}}`,
+  bobS: `@keyframes bobS{0%{transform:translateY(0);animation-timing-function:${EASE.momentum}}25%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}50%{transform:translateY(0);animation-timing-function:${EASE.momentum}}75%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0)}}`,
+  sway: `@keyframes sway{0%{transform:translateX(0);animation-timing-function:${EASE.gravity}}25%{transform:translateX(4px);animation-timing-function:${EASE.spring}}50%{transform:translateX(0);animation-timing-function:${EASE.gravity}}75%{transform:translateX(4px);animation-timing-function:${EASE.spring}}100%{transform:translateX(0)}}`,
+  swayS: `@keyframes swayS{0%{transform:translateX(0);animation-timing-function:${EASE.gravity}}25%{transform:translateX(2.5px);animation-timing-function:${EASE.spring}}50%{transform:translateX(0);animation-timing-function:${EASE.gravity}}75%{transform:translateX(2.5px);animation-timing-function:${EASE.spring}}100%{transform:translateX(0)}}`,
+  spin: `@keyframes spin{0%{transform:rotate(0);animation-timing-function:${EASE.gravity}}25%{transform:rotate(14deg);animation-timing-function:${EASE.spring}}50%{transform:rotate(0);animation-timing-function:${EASE.gravity}}75%{transform:rotate(-14deg);animation-timing-function:${EASE.spring}}100%{transform:rotate(0)}}`,
 };
 
 const LOOP_RULE = {
@@ -29,22 +27,13 @@ function scene(loops, css = "") {
   const unique = [...new Set(loops)];
   const rules = unique.map((name) => LOOP_RULE[name]).join("");
   const keyframes = unique.map((name) => K[name]).join("");
-  return (
-    `.scene{animation:appear .8s ${EASE.momentum} both}` +
-    `.in{animation:appear .7s ${EASE.momentum} both;animation-delay:var(--d,0s)}` +
-    `${rules}${css}${APPEAR}${keyframes}`
-  );
+  return `${rules}${css}${keyframes}`;
 }
 
-// Outer group fades in once; inner group loops forever. Content may carry a
-// static transform attribute, but never the animated groups themselves, so
-// reduced-motion transform:none cannot wipe out layout transforms.
-function motion(loopClass, loopDelay, appearDelay, content) {
-  return (
-    `<g class="in" style="--d:${sec(appearDelay)}">` +
-    `<g class="${loopClass}" style="--l:${sec(loopDelay)}">${content}</g>` +
-    `</g>`
-  );
+// A single group with a negative phase offset: motion begins immediately and
+// is already staggered against its neighbours, with no wrapper or delay wait.
+function loop(loopClass, phase, content) {
+  return `<g class="${loopClass}" style="--l:${sec(-phase)}">${content}</g>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,10 +121,9 @@ export function headerCard(theme, { config, avatar }) {
           cells.push(`<rect x="${c * nameStep}" y="${r * nameStep}"/>`);
         }
       }
-      return motion(
+      return loop(
         "bob",
         li * 0.18,
-        0.12 + li * 0.08,
         `<g transform="translate(${li * 6 * nameStep},0)">${cells.join("")}</g>`,
       );
     })
@@ -152,11 +140,10 @@ export function headerCard(theme, { config, avatar }) {
     `<g class="scene">` +
     `<g class="av" transform="translate(${avatarX},${avatarY})">${avatarRows.join("")}</g>` +
     `<g class="nm" transform="translate(${nameX},${nameY})">${nameLetters}</g>` +
-    motion("sway", 0.3, 0.5, text(nameX, 212, config.role, { size: 22, weight: 700, fill: theme.accent })) +
-    motion(
+    loop("sway", 0.3, text(nameX, 212, config.role, { size: 22, weight: 700, fill: theme.accent })) +
+    loop(
       "bobS",
       0.45,
-      0.6,
       text(nameX, 246, `${config.location} · ${config.site}`, { size: 15, fill: theme.subtext }),
     ) +
     `</g>`;
@@ -192,7 +179,7 @@ export function aboutCard(theme, { config }) {
         text(128, 0, entry.tag, { size: 12, fill: theme.subtext }) +
         text(200, 0, entry.text, { size: 15, fill: theme.text }) +
         `</g>`;
-      return motion("sway", i * 0.16, 0.1 + i * 0.1, content);
+      return loop("sway", i * 0.16, content);
     })
     .join("");
 
@@ -235,7 +222,7 @@ export function stackCard(theme, { config, icons }) {
         icon(tool.slug, icons, 58, 16, 28, theme.accent) +
         text(72, 72, tool.label, { size: 12, weight: 500, fill: theme.text, anchor: "middle" }) +
         `</g>`;
-      return motion("bob", i * 0.07, 0.06 + i * 0.035, content);
+      return loop("bob", i * 0.07, content);
     })
     .join("");
 
@@ -301,7 +288,7 @@ export function statsCard(theme, { data }) {
       }
       const tower = `<g class="sb" transform="translate(${fmt(tx)},${baselineY})">${blocks.join("")}</g>`;
       return (
-        motion("bobS", i * 0.16, 0.1 + i * 0.1, tower) +
+        loop("bobS", i * 0.16, tower) +
         text(center, 282, String(entry.value), { size: 22, weight: 700, fill: theme.accent, anchor: "middle" }) +
         text(center, 304, entry.label, { size: 12, fill: theme.subtext, anchor: "middle" })
       );
@@ -383,7 +370,7 @@ export function languagesCard(theme, { data }) {
       rects.push(`<rect x="${c * 28}" class="${cls}"/>`);
     }
     gridRows.push(
-      motion("bobS", r * 0.1, 0.06 + r * 0.04, `<g transform="translate(0,${r * 28})">${rects.join("")}</g>`),
+      loop("bobS", r * 0.1, `<g transform="translate(0,${r * 28})">${rects.join("")}</g>`),
     );
   }
 
@@ -455,7 +442,7 @@ export function streakCard(theme, { data }) {
       rects.push(`<rect x="${c * 18}" class="${cls}"/>`);
     }
     rowSvg.push(
-      motion("bobS", r * 0.12, 0.06 + r * 0.05, `<g transform="translate(0,${r * 18})">${rects.join("")}</g>`),
+      loop("bobS", r * 0.12, `<g transform="translate(0,${r * 18})">${rects.join("")}</g>`),
     );
   }
 
@@ -510,14 +497,13 @@ export function streakCard(theme, { data }) {
     weekdayLabels.join("") +
     `<g class="sk" transform="translate(64,96)">${rowSvg.join("")}</g>` +
     `<line x1="1018" y1="64" x2="1018" y2="252" stroke="${theme.border}"/>` +
-    motion(
+    loop(
       "bob",
       0.25,
-      0.3,
       text(1040, 116, String(total), { size: 56, weight: 700, fill: theme.accent }) +
         text(1040, 138, "contributions", { size: 12, fill: theme.subtext }),
     ) +
-    motion("sway", 0.4, 0.4, totalsSvg) +
+    loop("sway", 0.4, totalsSvg) +
     `</g>`;
 
   return card(
@@ -561,14 +547,13 @@ export function projectCards(theme, { data }) {
       descLines
         .map((line, li) => text(24, 86 + li * 20, line, { size: 13, fill: theme.subtext }))
         .join("");
-    const mainGroup = motion("sway", base, base + 0.05, mainText);
+    const mainGroup = loop("sway", base, mainText);
 
     const starSvg =
       `<g transform="translate(${fmt(starX)},34)">` +
-      motion(
+      loop(
         "spin",
         base + 0.15,
-        base + 0.18,
         `<g transform="scale(${fmt(14 / 24)})"><path d="${STAR_PATH}" fill="${theme.subtext}"/></g>`,
       ) +
       `</g>`;
@@ -587,7 +572,7 @@ export function projectCards(theme, { data }) {
           `</g>`,
       );
     });
-    const tagsSvg = tagParts.length ? motion("bobS", base + 0.3, base + 0.3, tagParts.join("")) : "";
+    const tagsSvg = tagParts.length ? loop("bobS", base + 0.3, tagParts.join("")) : "";
 
     const loops = tagParts.length ? ["sway", "spin", "bobS"] : ["sway", "spin"];
     const css = scene(loops);
@@ -616,20 +601,18 @@ export function linkCards(theme, { config, icons }) {
       `<rect class="lk" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
       icon(link.slug, icons, 11, 11, 26, theme.accent) +
       `</g>`;
-    const content = motion(
+    const content = loop(
       "bob",
       i * 0.18,
-      0.05 + i * 0.08,
       tile +
         text(80, 49, link.label, { size: 15, weight: 700, fill: theme.accent }) +
         text(80, 71, link.value, { size: 12, fill: theme.subtext }),
     );
     const arrow =
       `<g transform="translate(266,36)">` +
-      motion(
+      loop(
         "swayS",
         i * 0.18 + 0.12,
-        0.15 + i * 0.08,
         `<path d="M3 13L13 3M6 3h7v7" fill="none" stroke="${theme.subtext}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
       ) +
       `</g>`;
@@ -656,10 +639,9 @@ export function footerCard(theme, { config }) {
       rects.push(`<rect x="${j * 30}" class="f${colorIdx}"/>`);
     }
     groups.push(
-      motion(
+      loop(
         "bob",
         g * 0.14,
-        0.05 + g * 0.04,
         `<g transform="translate(${g * 5 * 30},0)">${rects.join("")}</g>`,
       ),
     );
@@ -673,15 +655,13 @@ export function footerCard(theme, { config }) {
   const body =
     `<g class="scene">` +
     `<g class="ft" transform="translate(47,32)">${groups.join("")}</g>` +
-    motion(
+    loop(
       "swayS",
       0.3,
-      0.35,
       text(640, 98, `${config.fullName} · ${config.site}`, { size: 18, weight: 700, fill: theme.accent, anchor: "middle" }),
     ) +
-    motion(
+    loop(
       "bobS",
-      0.45,
       0.45,
       text(640, 124, `${config.location} · ${config.role}`, { size: 12, fill: theme.subtext, anchor: "middle" }),
     ) +
