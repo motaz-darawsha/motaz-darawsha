@@ -1,36 +1,50 @@
 import { createHash } from "node:crypto";
 import { EASE } from "./theme.mjs";
-import { delayStyle, escText, fmt, text, textWidth, wrapText } from "./svg.mjs";
+import { escText, fmt, sec, text, textWidth, wrapText } from "./svg.mjs";
 
 // ---------------------------------------------------------------------------
-// Motion. Every animation is 12s, infinite and uses one of the three physical
-// easings. Enter keyframes start at 14%, settle before 44%, and hold until the
-// scene fades out between 82% and 100%. Per-element delays are non-negative.
+// Motion. Cards fade in once (appear), then every animated group runs a
+// seamless 12s infinite transform loop. Loops never touch opacity and their
+// 0% and 100% frames are identical, so content never disappears or resets.
 // ---------------------------------------------------------------------------
-const OUT = `@keyframes out{0%,14%{opacity:0}15%,82%{opacity:1}100%{opacity:0}}`;
+const APPEAR = `@keyframes appear{0%{opacity:0}100%{opacity:1}}`;
 
-// Every keyframe has three acts: hidden start (0-14%), a physical entrance
-// that settles by 40%, then a continuous secondary oscillation through 100%.
-// Because every element keeps moving, staggered delays read as an endless
-// wave instead of a one-shot entrance followed by a static hold.
 const K = {
-  avFall: `@keyframes avFall{0%,14%{transform:translateY(-30px);opacity:0;animation-timing-function:${EASE.gravity}}26%{transform:translateY(0);opacity:1;animation-timing-function:${EASE.spring}}32%{transform:translateY(-8px);animation-timing-function:${EASE.gravity}}38%{transform:translateY(0);animation-timing-function:${EASE.spring}}46%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}54%{transform:translateY(0);animation-timing-function:${EASE.spring}}62%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}70%{transform:translateY(0);animation-timing-function:${EASE.spring}}78%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}86%{transform:translateY(0);animation-timing-function:${EASE.spring}}94%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0);opacity:1}}`,
-  nmIn: `@keyframes nmIn{0%,14%{transform:translateY(0) scale(.4);opacity:0;animation-timing-function:${EASE.spring}}26%{transform:translateY(0) scale(1.25);opacity:1;animation-timing-function:${EASE.spring}}34%{transform:translateY(0) scale(.92);animation-timing-function:${EASE.spring}}40%{transform:translateY(0) scale(1);animation-timing-function:${EASE.spring}}48%{transform:translateY(-5px) scale(1.03);animation-timing-function:${EASE.gravity}}56%{transform:translateY(0) scale(1);animation-timing-function:${EASE.spring}}64%{transform:translateY(-5px) scale(1.03);animation-timing-function:${EASE.gravity}}72%{transform:translateY(0) scale(1);animation-timing-function:${EASE.spring}}80%{transform:translateY(-5px) scale(1.03);animation-timing-function:${EASE.gravity}}88%{transform:translateY(0) scale(1);animation-timing-function:${EASE.spring}}96%{transform:translateY(-3px) scale(1.02);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0) scale(1);opacity:1}}`,
-  abIn: `@keyframes abIn{0%,14%{transform:translateX(-24px);opacity:0;animation-timing-function:${EASE.momentum}}28%{transform:translateX(5px);opacity:1;animation-timing-function:${EASE.momentum}}36%{transform:translateX(0);animation-timing-function:${EASE.momentum}}44%{transform:translateX(4px);animation-timing-function:${EASE.momentum}}54%{transform:translateX(0);animation-timing-function:${EASE.momentum}}64%{transform:translateX(4px);animation-timing-function:${EASE.momentum}}74%{transform:translateX(0);animation-timing-function:${EASE.momentum}}84%{transform:translateX(3px);animation-timing-function:${EASE.momentum}}94%{transform:translateX(0);animation-timing-function:${EASE.momentum}}100%{transform:translateX(0);opacity:1}}`,
-  stIn: `@keyframes stIn{0%,14%{transform:translateY(0) scaleY(.1);opacity:0;animation-timing-function:${EASE.spring}}26%{transform:translateY(0) scaleY(1.12);opacity:1;animation-timing-function:${EASE.spring}}34%{transform:translateY(0) scaleY(1);animation-timing-function:${EASE.spring}}44%{transform:translateY(-5px) scaleY(1);animation-timing-function:${EASE.gravity}}52%{transform:translateY(0) scaleY(1);animation-timing-function:${EASE.spring}}60%{transform:translateY(-5px) scaleY(1);animation-timing-function:${EASE.gravity}}68%{transform:translateY(0) scaleY(1);animation-timing-function:${EASE.spring}}76%{transform:translateY(-5px) scaleY(1);animation-timing-function:${EASE.gravity}}84%{transform:translateY(0) scaleY(1);animation-timing-function:${EASE.spring}}92%{transform:translateY(-4px) scaleY(1);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0) scaleY(1);opacity:1}}`,
-  sbIn: `@keyframes sbIn{0%,14%{transform:translateY(-48px);opacity:0;animation-timing-function:${EASE.gravity}}26%{transform:translateY(0);opacity:1;animation-timing-function:${EASE.spring}}32%{transform:translateY(-6px);animation-timing-function:${EASE.gravity}}38%{transform:translateY(0);animation-timing-function:${EASE.spring}}46%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}54%{transform:translateY(0);animation-timing-function:${EASE.spring}}62%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}70%{transform:translateY(0);animation-timing-function:${EASE.spring}}78%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}86%{transform:translateY(0);animation-timing-function:${EASE.spring}}94%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0);opacity:1}}`,
-  lgIn: `@keyframes lgIn{0%,14%{transform:scale(.2);opacity:0;animation-timing-function:${EASE.spring}}26%{transform:scale(1.12);opacity:1;animation-timing-function:${EASE.spring}}34%{transform:scale(1);animation-timing-function:${EASE.spring}}44%{transform:scale(1.08);animation-timing-function:${EASE.gravity}}52%{transform:scale(1);animation-timing-function:${EASE.spring}}60%{transform:scale(1.08);animation-timing-function:${EASE.gravity}}68%{transform:scale(1);animation-timing-function:${EASE.spring}}76%{transform:scale(1.08);animation-timing-function:${EASE.gravity}}84%{transform:scale(1);animation-timing-function:${EASE.spring}}92%{transform:scale(1.05);animation-timing-function:${EASE.gravity}}100%{transform:scale(1);opacity:1}}`,
-  skIn: `@keyframes skIn{0%,14%{transform:translateY(-8px);opacity:0;animation-timing-function:${EASE.gravity}}24%{transform:translateY(2px);opacity:1;animation-timing-function:${EASE.spring}}32%{transform:translateY(0);animation-timing-function:${EASE.spring}}42%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}52%{transform:translateY(0);animation-timing-function:${EASE.spring}}62%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}72%{transform:translateY(0);animation-timing-function:${EASE.spring}}82%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}92%{transform:translateY(0);animation-timing-function:${EASE.spring}}100%{transform:translateY(0);opacity:1}}`,
-  lkIn: `@keyframes lkIn{0%,14%{transform:translateY(-16px);opacity:0;animation-timing-function:${EASE.gravity}}26%{transform:translateY(0);opacity:1;animation-timing-function:${EASE.spring}}32%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}38%{transform:translateY(0);animation-timing-function:${EASE.spring}}48%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}58%{transform:translateY(0);animation-timing-function:${EASE.spring}}68%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}78%{transform:translateY(0);animation-timing-function:${EASE.spring}}88%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0);opacity:1}}`,
-  ftIn: `@keyframes ftIn{0%,14%{transform:translateY(-40px);opacity:0;animation-timing-function:${EASE.gravity}}26%{transform:translateY(0);opacity:1;animation-timing-function:${EASE.spring}}32%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}38%{transform:translateY(0);animation-timing-function:${EASE.spring}}46%{transform:translateY(-8px);animation-timing-function:${EASE.gravity}}54%{transform:translateY(0);animation-timing-function:${EASE.spring}}62%{transform:translateY(-8px);animation-timing-function:${EASE.gravity}}70%{transform:translateY(0);animation-timing-function:${EASE.spring}}78%{transform:translateY(-8px);animation-timing-function:${EASE.gravity}}86%{transform:translateY(0);animation-timing-function:${EASE.spring}}94%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0);opacity:1}}`,
-  txIn: `@keyframes txIn{0%,14%{transform:translateY(10px);opacity:0;animation-timing-function:${EASE.momentum}}26%{transform:translateY(0);opacity:1;animation-timing-function:${EASE.momentum}}32%{transform:translateY(-2px);animation-timing-function:${EASE.spring}}38%{transform:translateY(0);animation-timing-function:${EASE.spring}}46%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}54%{transform:translateY(0);animation-timing-function:${EASE.spring}}62%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}70%{transform:translateY(0);animation-timing-function:${EASE.spring}}78%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}86%{transform:translateY(0);animation-timing-function:${EASE.spring}}94%{transform:translateY(-2px);animation-timing-function:${EASE.gravity}}100%{transform:translateY(0);opacity:1}}`,
-  spIn: `@keyframes spIn{0%,14%{transform:rotate(-45deg) scale(.3);opacity:0;animation-timing-function:${EASE.spring}}26%{transform:rotate(10deg) scale(1.15);opacity:1;animation-timing-function:${EASE.spring}}36%{transform:rotate(0) scale(1);animation-timing-function:${EASE.spring}}48%{transform:rotate(16deg) scale(1.1);animation-timing-function:${EASE.spring}}60%{transform:rotate(0) scale(1);animation-timing-function:${EASE.spring}}72%{transform:rotate(-12deg) scale(1.06);animation-timing-function:${EASE.spring}}84%{transform:rotate(0) scale(1);animation-timing-function:${EASE.spring}}96%{transform:rotate(6deg) scale(1.03);animation-timing-function:${EASE.spring}}100%{transform:rotate(0) scale(1);opacity:1}}`,
+  bob: `@keyframes bob{0%,100%{transform:translateY(0);animation-timing-function:${EASE.momentum}}50%{transform:translateY(-5px);animation-timing-function:${EASE.gravity}}}`,
+  bobS: `@keyframes bobS{0%,100%{transform:translateY(0);animation-timing-function:${EASE.momentum}}50%{transform:translateY(-3px);animation-timing-function:${EASE.gravity}}}`,
+  sway: `@keyframes sway{0%,100%{transform:translateX(0);animation-timing-function:${EASE.gravity}}50%{transform:translateX(4px);animation-timing-function:${EASE.spring}}}`,
+  swayS: `@keyframes swayS{0%,100%{transform:translateX(0);animation-timing-function:${EASE.gravity}}50%{transform:translateX(2.5px);animation-timing-function:${EASE.spring}}}`,
+  spin: `@keyframes spin{0%,100%{transform:rotate(0);animation-timing-function:${EASE.gravity}}50%{transform:rotate(14deg);animation-timing-function:${EASE.spring}}}`,
 };
 
-const SCENE = `.scene{animation:out 12s ${EASE.momentum} both infinite}`;
+const LOOP_RULE = {
+  bob: `.bob{animation:bob 12s infinite;animation-delay:var(--l,0s)}`,
+  bobS: `.bobS{animation:bobS 12s infinite;animation-delay:var(--l,0s)}`,
+  sway: `.sway{animation:sway 12s infinite;animation-delay:var(--l,0s)}`,
+  swayS: `.swayS{animation:swayS 12s infinite;animation-delay:var(--l,0s)}`,
+  spin: `.spin{transform-box:fill-box;transform-origin:center;animation:spin 12s infinite;animation-delay:var(--l,0s)}`,
+};
 
-function scene(css, keyframes) {
-  return `${SCENE}${css}${OUT}${keyframes}`;
+function scene(loops, css = "") {
+  const unique = [...new Set(loops)];
+  const rules = unique.map((name) => LOOP_RULE[name]).join("");
+  const keyframes = unique.map((name) => K[name]).join("");
+  return (
+    `.scene{animation:appear .8s ${EASE.momentum} both}` +
+    `.in{animation:appear .7s ${EASE.momentum} both;animation-delay:var(--d,0s)}` +
+    `${rules}${css}${APPEAR}${keyframes}`
+  );
+}
+
+// Outer group fades in once; inner group loops forever. Content may carry a
+// static transform attribute, but never the animated groups themselves, so
+// reduced-motion transform:none cannot wipe out layout transforms.
+function motion(loopClass, loopDelay, appearDelay, content) {
+  return (
+    `<g class="in" style="--d:${sec(appearDelay)}">` +
+    `<g class="${loopClass}" style="--l:${sec(loopDelay)}">${content}</g>` +
+    `</g>`
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -61,8 +75,7 @@ function card(name, width, height, label, css, body) {
 }
 
 // Fill colours live in tiny shared classes so thousands of pixel cells do not
-// repeat hex values in attributes. Geometry stays static; only transforms and
-// opacity ever animate.
+// repeat hex values in attributes.
 function avatarFillCss(theme) {
   return theme.avatarShades.map((color, i) => `.a${i}{fill:${color}}`).join("");
 }
@@ -89,17 +102,16 @@ export function headerCard(theme, { config, avatar }) {
   const avatarY = 40;
   const cell = 5;
 
-  // Group the 40x40 avatar by its (x + y) diagonal. Each diagonal is one
-  // animated group, so 1,600 pixels cost 79 animations instead of 1,600.
-  const avatarDiagonals = Array.from({ length: 79 }, () => []);
+  // The dense 40x40 avatar stays static: it is the heaviest raster region, so
+  // keeping it out of the animation loop avoids repainting 1,600 cells.
+  const avatarRows = [];
   for (let y = 0; y < 40; y++) {
+    const cells = [];
     for (let x = 0; x < 40; x++) {
-      avatarDiagonals[x + y].push(`<rect x="${x * cell}" y="${y * cell}" class="a${avatar[y][x]}"/>`);
+      cells.push(`<rect x="${x * cell}" class="a${avatar[y][x]}"/>`);
     }
+    avatarRows.push(`<g transform="translate(0,${y * cell})">${cells.join("")}</g>`);
   }
-  const avatarRows = avatarDiagonals
-    .map((cells, d) => `<g class="avd" ${delayStyle(Math.min(1.6, d * 0.025))}>${cells.join("")}</g>`)
-    .join("");
 
   const pixelName = config.fullName.trim().split(/\s+/)[0].toUpperCase();
   for (const ch of pixelName) {
@@ -109,39 +121,44 @@ export function headerCard(theme, { config, avatar }) {
   const nameY = 44;
   const nameCell = 16;
   const nameStep = 19;
-  // Group the pixel letters by column: 29 spring animations instead of one
-  // per lit cell, while preserving the left-to-right column wave.
-  const nameColumns = Array.from({ length: [...pixelName].length * 6 - 1 }, () => []);
-  [...pixelName].forEach((ch, li) => {
-    for (let r = 0; r < 7; r++) {
-      const glyph = PIXEL_FONT[ch][r];
-      for (let c = 0; c < 5; c++) {
-        if (glyph[c] !== "1") continue;
-        const col = li * 6 + c;
-        nameColumns[col].push(`<rect x="${col * nameStep}" y="${r * nameStep}"/>`);
+  // One bob per pixel letter: 5 lightweight groups instead of ~100 cells.
+  const nameLetters = [...pixelName]
+    .map((ch, li) => {
+      const cells = [];
+      for (let r = 0; r < 7; r++) {
+        const glyph = PIXEL_FONT[ch][r];
+        for (let c = 0; c < 5; c++) {
+          if (glyph[c] !== "1") continue;
+          cells.push(`<rect x="${c * nameStep}" y="${r * nameStep}"/>`);
+        }
       }
-    }
-  });
-  const nameRows = nameColumns
-    .map((cells, col) => (cells.length ? `<g class="nmc" ${delayStyle(col * 0.04)}>${cells.join("")}</g>` : ""))
+      return motion(
+        "bob",
+        li * 0.18,
+        0.12 + li * 0.08,
+        `<g transform="translate(${li * 6 * nameStep},0)">${cells.join("")}</g>`,
+      );
+    })
     .join("");
 
   const css = scene(
+    ["bob", "bobS", "sway"],
     `.av rect{width:${cell}px;height:${cell}px}` +
-      `.avd{animation:avFall 12s both infinite;animation-delay:var(--d,0s)}` +
       `.nm rect{width:${nameCell}px;height:${nameCell}px;rx:2px;fill:${theme.accent}}` +
-      `.nmc{transform-box:fill-box;transform-origin:center;animation:nmIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      `.hr,.hl{animation:txIn 12s both infinite;animation-delay:var(--d,0s)}` +
       avatarFillCss(theme),
-    K.avFall + K.nmIn + K.txIn,
   );
 
   const body =
     `<g class="scene">` +
-    `<g class="av" transform="translate(${avatarX},${avatarY})">${avatarRows}</g>` +
-    `<g class="nm" transform="translate(${nameX},${nameY})">${nameRows}</g>` +
-    text(nameX, 212, config.role, { size: 22, weight: 700, fill: theme.accent, cls: "hr", delay: 0.45 }) +
-    text(nameX, 246, `${config.location} · ${config.site}`, { size: 15, fill: theme.subtext, cls: "hl", delay: 0.6 }) +
+    `<g class="av" transform="translate(${avatarX},${avatarY})">${avatarRows.join("")}</g>` +
+    `<g class="nm" transform="translate(${nameX},${nameY})">${nameLetters}</g>` +
+    motion("sway", 0.3, 0.5, text(nameX, 212, config.role, { size: 22, weight: 700, fill: theme.accent })) +
+    motion(
+      "bobS",
+      0.45,
+      0.6,
+      text(nameX, 246, `${config.location} · ${config.site}`, { size: 15, fill: theme.subtext }),
+    ) +
     `</g>`;
 
   return card(
@@ -168,22 +185,18 @@ export function aboutCard(theme, { config }) {
     .map((entry, i) => {
       const y = firstBaseline + i * step;
       const hash = pseudoHash(`${entry.tag}:${entry.text}`);
-      return (
+      const content =
         `<g transform="translate(0,${y})">` +
-        `<g class="ab" ${delayStyle(i * 0.16)}>` +
         `<circle cx="38" cy="-4" r="4" fill="${i === 0 ? theme.accent : theme.subtext}"/>` +
         text(58, 0, hash, { size: 13, weight: 700, fill: theme.accent }) +
         text(128, 0, entry.tag, { size: 12, fill: theme.subtext }) +
         text(200, 0, entry.text, { size: 15, fill: theme.text }) +
-        `</g></g>`
-      );
+        `</g>`;
+      return motion("sway", i * 0.16, 0.1 + i * 0.1, content);
     })
     .join("");
 
-  const css = scene(
-    `.ab{animation:abIn 12s both infinite;animation-delay:var(--d,0s)}`,
-    K.abIn,
-  );
+  const css = scene(["sway"]);
 
   const lastY = firstBaseline + Math.max(0, rows.length - 1) * step;
   const body =
@@ -216,22 +229,17 @@ export function stackCard(theme, { config, icons }) {
       const row = Math.floor(i / 8);
       const x = x0 + col * (tileW + gap);
       const y = y0 + row * (tileH + gap);
-      return (
-        `<g transform="translate(${x},${y})">` +
-        `<g class="st" ${delayStyle(i * 0.065)}>` +
+      const content =
+        `<g class="st" transform="translate(${x},${y})">` +
         `<rect fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
         icon(tool.slug, icons, 58, 16, 28, theme.accent) +
         text(72, 72, tool.label, { size: 12, weight: 500, fill: theme.text, anchor: "middle" }) +
-        `</g></g>`
-      );
+        `</g>`;
+      return motion("bob", i * 0.07, 0.06 + i * 0.035, content);
     })
     .join("");
 
-  const css = scene(
-    `.st{transform-box:fill-box;transform-origin:center;animation:stIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      `.st rect{width:${tileW}px;height:${tileH}px;rx:12px}`,
-    K.stIn,
-  );
+  const css = scene(["bob"], `.st rect{width:${tileW}px;height:${tileH}px;rx:12px}`);
 
   const body =
     `<g class="scene">` +
@@ -285,14 +293,15 @@ export function statsCard(theme, { data }) {
       const n = blocksFor(entry.value);
       const colorIdx = Math.min(4, Math.max(1, 4 - i));
       const blocks = [];
-      // b = 0 is the bottom block: bottom lands first, so the tower builds upward.
+      // b = 0 is the bottom block: the tower is one animated group, so five
+      // groups replace up to nineteen block animations.
       for (let b = 0; b < n; b++) {
         const y = -(b + 1) * blockH - b * blockGap;
-        const delay = i * 0.16 + b * 0.09;
-        blocks.push(`<rect y="${y}" class="f${colorIdx}" ${delayStyle(delay)}/>`);
+        blocks.push(`<rect y="${y}" class="f${colorIdx}"/>`);
       }
+      const tower = `<g class="sb" transform="translate(${fmt(tx)},${baselineY})">${blocks.join("")}</g>`;
       return (
-        `<g class="sb" transform="translate(${fmt(tx)},${baselineY})">${blocks.join("")}</g>` +
+        motion("bobS", i * 0.16, 0.1 + i * 0.1, tower) +
         text(center, 282, String(entry.value), { size: 22, weight: 700, fill: theme.accent, anchor: "middle" }) +
         text(center, 304, entry.label, { size: 12, fill: theme.subtext, anchor: "middle" })
       );
@@ -300,9 +309,8 @@ export function statsCard(theme, { data }) {
     .join("");
 
   const css = scene(
-    `.sb rect{width:${towerW}px;height:${blockH}px;rx:3px;animation:sbIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      rampFillCss(theme),
-    K.sbIn,
+    ["bobS"],
+    `.sb rect{width:${towerW}px;height:${blockH}px;rx:3px}` + rampFillCss(theme),
   );
 
   const body =
@@ -364,19 +372,20 @@ export function languagesCard(theme, { data }) {
     item.percent = total ? (item.bytes / total) * 100 : 0;
   });
 
-  // Group the 10x10 waffle by anti-diagonal: 19 scale groups instead of 100
-  // individually animated cells, keeping the same diagonal ripple delay.
+  // One ripple group per grid row: 10 light groups instead of 100 cells.
   const cells = allocateCells(items, total);
-  const diagonals = Array.from({ length: 19 }, () => []);
-  for (let idx = 0; idx < 100; idx++) {
-    const r = Math.floor(idx / 10);
-    const c = idx % 10;
-    const cls = cells[idx] == null ? "fe" : `f${items[cells[idx]].colorIndex}`;
-    diagonals[r + c].push(`<rect x="${c * 28}" y="${r * 28}" class="${cls}"/>`);
+  const gridRows = [];
+  for (let r = 0; r < 10; r++) {
+    const rects = [];
+    for (let c = 0; c < 10; c++) {
+      const idx = r * 10 + c;
+      const cls = cells[idx] == null ? "fe" : `f${items[cells[idx]].colorIndex}`;
+      rects.push(`<rect x="${c * 28}" class="${cls}"/>`);
+    }
+    gridRows.push(
+      motion("bobS", r * 0.1, 0.06 + r * 0.04, `<g transform="translate(0,${r * 28})">${rects.join("")}</g>`),
+    );
   }
-  const grid = diagonals
-    .map((rects, d) => `<g class="lgd" ${delayStyle(d * 0.05)}>${rects.join("")}</g>`)
-    .join("");
 
   const legend = [];
   if (items.length === 0) {
@@ -394,17 +403,15 @@ export function languagesCard(theme, { data }) {
   }
 
   const css = scene(
-    `.lg rect{width:24px;height:24px;rx:4px}` +
-      `.lgd{transform-box:fill-box;transform-origin:center;animation:lgIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      rampFillCss(theme),
-    K.lgIn,
+    ["bobS"],
+    `.lg rect{width:24px;height:24px;rx:4px}` + rampFillCss(theme),
   );
 
   const body =
     `<g class="scene">` +
     text(24, 42, "LANGUAGES", { size: 12, weight: 700, fill: theme.subtext, spacing: 2 }) +
     text(606, 42, "by bytes", { size: 11, fill: theme.subtext, anchor: "end" }) +
-    `<g class="lg" transform="translate(24,68)">${grid}</g>` +
+    `<g class="lg" transform="translate(24,68)">${gridRows.join("")}</g>` +
     text(332, 76, `${formatBytes(total)} total`, { size: 11, fill: theme.subtext }) +
     legend.join("") +
     `</g>`;
@@ -431,14 +438,12 @@ export function streakCard(theme, { data }) {
   const weeks = rawWeeks.slice(-52).map((w) => (Array.isArray(w.days) ? w.days : []));
   while (weeks.length < 52) weeks.unshift([]);
 
-  // Group the 52x7 calendar by diagonal (c + r): 58 ripple groups instead
-  // of 364 individual cells, with the same sequential delay curve.
-  const diagonals = Array.from({ length: 58 }, () => []);
-  const monthLabels = [];
-  let prevMonth = -1;
-  for (let c = 0; c < 52; c++) {
-    const days = weeks[c];
-    for (let r = 0; r < 7; r++) {
+  // One group per weekday row: 7 ripple groups instead of 364 cells.
+  const rowSvg = [];
+  for (let r = 0; r < 7; r++) {
+    const rects = [];
+    for (let c = 0; c < 52; c++) {
+      const days = weeks[c];
       const day = days.find((d) => d.weekday === r) || days[r];
       const count = day ? Number(day.count) || 0 : 0;
       let cls;
@@ -447,8 +452,17 @@ export function streakCard(theme, { data }) {
       else if (count === 2) cls = "f2";
       else if (count === 3) cls = "f3";
       else cls = "f4";
-      diagonals[c + r].push(`<rect x="${c * 18}" y="${r * 18}" class="${cls}"/>`);
+      rects.push(`<rect x="${c * 18}" class="${cls}"/>`);
     }
+    rowSvg.push(
+      motion("bobS", r * 0.12, 0.06 + r * 0.05, `<g transform="translate(0,${r * 18})">${rects.join("")}</g>`),
+    );
+  }
+
+  const monthLabels = [];
+  let prevMonth = -1;
+  for (let c = 0; c < 52; c++) {
+    const days = weeks[c];
     if (days.length > 0) {
       const first = days[0];
       const month = Number(String(first.date).slice(5, 7)) - 1;
@@ -458,9 +472,6 @@ export function streakCard(theme, { data }) {
       }
     }
   }
-  const grid = diagonals
-    .map((rects, d) => `<g class="skd" ${delayStyle(d * 0.012)}>${rects.join("")}</g>`)
-    .join("");
 
   const weekdayLabels = [
     text(54, 96 + 1 * 18 + 11, "Mon", { size: 10, fill: theme.subtext, anchor: "end" }),
@@ -480,21 +491,15 @@ export function streakCard(theme, { data }) {
     .map(([label, value], i) => {
       const y = 170 + i * 24;
       return (
-        `<g class="str" ${delayStyle(0.3 + i * 0.06)}>` +
         text(1040, y, label, { size: 12, fill: theme.subtext }) +
-        text(1248, y, String(value), { size: 12, weight: 700, fill: theme.text, anchor: "end" }) +
-        `</g>`
+        text(1248, y, String(value), { size: 12, weight: 700, fill: theme.text, anchor: "end" })
       );
     })
     .join("");
 
   const css = scene(
-    `.sk rect{width:14px;height:14px;rx:3px}` +
-      `.skd{animation:skIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      `.stt{transform-box:fill-box;transform-origin:center;animation:nmIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      `.str{animation:txIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      rampFillCss(theme),
-    K.skIn + K.nmIn + K.txIn,
+    ["bob", "bobS", "sway"],
+    `.sk rect{width:14px;height:14px;rx:3px}` + rampFillCss(theme),
   );
 
   const body =
@@ -503,13 +508,16 @@ export function streakCard(theme, { data }) {
     text(996, 42, "last 52 weeks", { size: 11, fill: theme.subtext, anchor: "end" }) +
     monthLabels.join("") +
     weekdayLabels.join("") +
-    `<g class="sk" transform="translate(64,96)">${grid}</g>` +
+    `<g class="sk" transform="translate(64,96)">${rowSvg.join("")}</g>` +
     `<line x1="1018" y1="64" x2="1018" y2="252" stroke="${theme.border}"/>` +
-    `<g class="stt" ${delayStyle(0.2)}>` +
-    text(1040, 116, String(total), { size: 56, weight: 700, fill: theme.accent }) +
-    text(1040, 138, "contributions", { size: 12, fill: theme.subtext }) +
-    `</g>` +
-    totalsSvg +
+    motion(
+      "bob",
+      0.25,
+      0.3,
+      text(1040, 116, String(total), { size: 56, weight: 700, fill: theme.accent }) +
+        text(1040, 138, "contributions", { size: 12, fill: theme.subtext }),
+    ) +
+    motion("sway", 0.4, 0.4, totalsSvg) +
     `</g>`;
 
   return card(
@@ -537,7 +545,7 @@ export function projectCards(theme, { data }) {
   const H = 236;
   const projects = Array.isArray(data.projects) ? data.projects : [];
   return projects.slice(0, 4).map((project, i) => {
-    const base = i * 0.14;
+    const base = i * 0.12;
     const stars = Number(project.stars) || 0;
     const allLines = wrapText(project.description || "", 582, 13);
     const descLines = allLines.slice(0, 3);
@@ -547,46 +555,44 @@ export function projectCards(theme, { data }) {
     const starW = textWidth(starText, 13);
     const starX = 606 - starW - 17;
 
-    const nameSvg = `<text x="24" y="48" font-size="22" font-weight="700" fill="${theme.accent}" class="pj" ${delayStyle(base)}>${escText(project.name)}</text>`;
+    const mainText =
+      text(24, 48, project.name, { size: 22, weight: 700, fill: theme.accent }) +
+      text(606, 46, starText, { size: 13, weight: 700, fill: theme.text, anchor: "end" }) +
+      descLines
+        .map((line, li) => text(24, 86 + li * 20, line, { size: 13, fill: theme.subtext }))
+        .join("");
+    const mainGroup = motion("sway", base, base + 0.05, mainText);
+
     const starSvg =
-      `<g transform="translate(${fmt(starX)},34)"><g class="sp" ${delayStyle(base + 0.06)}>` +
-      `<path d="${STAR_PATH}" fill="${theme.subtext}" transform="scale(${fmt(14 / 24)})"/>` +
-      `</g></g>` +
-      text(606, 46, starText, { size: 13, weight: 700, fill: theme.text, anchor: "end", cls: "pj", delay: base + 0.06 });
-    const descSvg = descLines
-      .map(
-        (line, li) =>
-          `<text x="24" y="${86 + li * 20}" font-size="13" fill="${theme.subtext}" class="pj" ${delayStyle(base + 0.12 + li * 0.05)}>${escText(line)}</text>`,
-      )
-      .join("");
+      `<g transform="translate(${fmt(starX)},34)">` +
+      motion(
+        "spin",
+        base + 0.15,
+        base + 0.18,
+        `<g transform="scale(${fmt(14 / 24)})"><path d="${STAR_PATH}" fill="${theme.subtext}"/></g>`,
+      ) +
+      `</g>`;
 
     let tagX = 24;
-    const tags = (project.tags || [])
-      .slice(0, 4)
-      .map((tag, ti) => {
-        const w = textWidth(tag, 11) + 20;
-        if (tagX + w > 606) return "";
-        const x = tagX;
-        tagX += w + 8;
-        return (
-          `<g transform="translate(${fmt(x)},176)">` +
-          `<g class="tg" ${delayStyle(base + 0.24 + ti * 0.05)}>` +
-          `<rect width="${fmt(w)}" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+    const tagParts = [];
+    (project.tags || []).slice(0, 4).forEach((tag) => {
+      const w = textWidth(tag, 11) + 20;
+      if (tagX + w > 606) return;
+      const x = tagX;
+      tagX += w + 8;
+      tagParts.push(
+        `<g transform="translate(${fmt(x)},176)">` +
+          `<rect width="${fmt(w)}" height="26" rx="13" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
           text(w / 2, 17, tag, { size: 11, fill: theme.text, anchor: "middle" }) +
-          `</g></g>`
-        );
-      })
-      .join("");
+          `</g>`,
+      );
+    });
+    const tagsSvg = tagParts.length ? motion("bobS", base + 0.3, base + 0.3, tagParts.join("")) : "";
 
-    const css = scene(
-      `.pj{animation:abIn 12s both infinite;animation-delay:var(--d,0s)}` +
-        `.tg{transform-box:fill-box;transform-origin:center;animation:lgIn 12s both infinite;animation-delay:var(--d,0s)}` +
-        `.tg rect{height:26px;rx:13px}` +
-        `.sp{transform-box:fill-box;transform-origin:center;animation:spIn 12s both infinite;animation-delay:var(--d,0s)}`,
-      K.abIn + K.lgIn + K.spIn,
-    );
+    const loops = tagParts.length ? ["sway", "spin", "bobS"] : ["sway", "spin"];
+    const css = scene(loops);
 
-    const body = `<g class="scene">${nameSvg}${starSvg}${descSvg}${tags}</g>`;
+    const body = `<g class="scene">${mainGroup}${starSvg}${tagsSvg}</g>`;
     return card(
       `project-${projectSlug(project.name)}`,
       W,
@@ -599,61 +605,86 @@ export function projectCards(theme, { data }) {
 }
 
 // ---------------------------------------------------------------------------
-// Links — 305-wide cards, sequential drop across cards
+// Links — 305-wide cards, sequential phase across cards
 // ---------------------------------------------------------------------------
 export function linkCards(theme, { config, icons }) {
   const W = 305;
   const H = 104;
   return (config.links || []).map((link, i) => {
-    const base = i * 0.2;
-    const css = scene(
-      `.lk{animation:lkIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      `.lk rect{width:48px;height:48px;rx:12px}`,
-      K.lkIn,
-    );
-    const body =
-      `<g class="scene">` +
+    const tile =
       `<g transform="translate(18,28)">` +
-      `<g class="lk" ${delayStyle(base)}>` +
-      `<rect fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+      `<rect class="lk" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
       icon(link.slug, icons, 11, 11, 26, theme.accent) +
-      `</g></g>` +
-      `<text x="80" y="49" font-size="15" font-weight="700" fill="${theme.accent}" class="lk" ${delayStyle(base + 0.08)}>${escText(link.label)}</text>` +
-      `<text x="80" y="71" font-size="12" fill="${theme.subtext}" class="lk" ${delayStyle(base + 0.16)}>${escText(link.value)}</text>` +
+      `</g>`;
+    const content = motion(
+      "bob",
+      i * 0.18,
+      0.05 + i * 0.08,
+      tile +
+        text(80, 49, link.label, { size: 15, weight: 700, fill: theme.accent }) +
+        text(80, 71, link.value, { size: 12, fill: theme.subtext }),
+    );
+    const arrow =
       `<g transform="translate(266,36)">` +
-      `<path d="M3 13L13 3M6 3h7v7" fill="none" stroke="${theme.subtext}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="lk" ${delayStyle(base + 0.24)}/>` +
-      `</g></g>`;
+      motion(
+        "swayS",
+        i * 0.18 + 0.12,
+        0.15 + i * 0.08,
+        `<path d="M3 13L13 3M6 3h7v7" fill="none" stroke="${theme.subtext}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+      ) +
+      `</g>`;
+    const css = scene(["bob", "swayS"], `.lk{width:48px;height:48px;rx:12px}`);
+    const body = `<g class="scene">${content}${arrow}</g>`;
     return card(`link-${link.slug}`, W, H, `${link.label}: ${link.value}`, css, body);
   });
 }
 
 // ---------------------------------------------------------------------------
-// Footer — 40 blocks land assembly-line
+// Footer — 40 blocks as 8 wave groups
 // ---------------------------------------------------------------------------
 export function footerCard(theme, { config }) {
   const W = 1280;
   const H = 150;
   const n = 40;
-  const blocks = [];
-  for (let i = 0; i < n; i++) {
-    const wave = Math.round(2 * Math.sin((i / (n - 1)) * Math.PI));
-    const colorIdx = 2 + Math.min(2, Math.max(0, wave));
-    // 40 steps over 1.56s: every block still restarts inside the hidden
-    // 0-14% scene window, so loops never pop in visibly.
-    blocks.push(`<rect x="${i * 30}" class="f${colorIdx}" ${delayStyle(i * 0.04)}/>`);
+  const groups = [];
+  for (let g = 0; g < 8; g++) {
+    const rects = [];
+    for (let j = 0; j < 5; j++) {
+      const i = g * 5 + j;
+      const wave = Math.round(2 * Math.sin((i / (n - 1)) * Math.PI));
+      const colorIdx = 2 + Math.min(2, Math.max(0, wave));
+      rects.push(`<rect x="${j * 30}" class="f${colorIdx}"/>`);
+    }
+    groups.push(
+      motion(
+        "bob",
+        g * 0.14,
+        0.05 + g * 0.04,
+        `<g transform="translate(${g * 5 * 30},0)">${rects.join("")}</g>`,
+      ),
+    );
   }
 
   const css = scene(
-    `.ft rect{width:16px;height:16px;rx:3px;animation:ftIn 12s both infinite;animation-delay:var(--d,0s)}` +
-      rampFillCss(theme),
-    K.ftIn,
+    ["bob", "bobS", "swayS"],
+    `.ft rect{width:16px;height:16px;rx:3px}` + rampFillCss(theme),
   );
 
   const body =
     `<g class="scene">` +
-    `<g class="ft" transform="translate(47,32)">${blocks.join("")}</g>` +
-    text(640, 98, `${config.fullName} · ${config.site}`, { size: 18, weight: 700, fill: theme.accent, anchor: "middle" }) +
-    text(640, 124, `${config.location} · ${config.role}`, { size: 12, fill: theme.subtext, anchor: "middle" }) +
+    `<g class="ft" transform="translate(47,32)">${groups.join("")}</g>` +
+    motion(
+      "swayS",
+      0.3,
+      0.35,
+      text(640, 98, `${config.fullName} · ${config.site}`, { size: 18, weight: 700, fill: theme.accent, anchor: "middle" }),
+    ) +
+    motion(
+      "bobS",
+      0.45,
+      0.45,
+      text(640, 124, `${config.location} · ${config.role}`, { size: 12, fill: theme.subtext, anchor: "middle" }),
+    ) +
     `</g>`;
 
   return card(

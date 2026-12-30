@@ -269,12 +269,17 @@ function scanAnimated(svg, rules) {
     const classes = (attrs.class || "").split(/\s+/).filter(Boolean);
     const el = { tag, classes };
     const style = attrs.style || "";
-    const delayMatch = /--d:\s*(-?[0-9.]+)s/.exec(style);
-    const matched = rules.filter(
-      (rule) => rule.animationName !== "out" && rule.selectors.some((sel) => selectorMatches(sel, el, stack)),
-    );
-    if (delayMatch || matched.length > 0) {
-      animated.push({ tag, classes, delay: delayMatch ? Number(delayMatch[1]) : null, matched });
+    const dMatch = /--d:\s*(-?[0-9.]+)s/.exec(style);
+    const lMatch = /--l:\s*(-?[0-9.]+)s/.exec(style);
+    const matched = rules.filter((rule) => rule.selectors.some((sel) => selectorMatches(sel, el, stack)));
+    if (dMatch || lMatch || matched.length > 0) {
+      animated.push({
+        tag,
+        classes,
+        dDelay: dMatch ? Number(dMatch[1]) : null,
+        lDelay: lMatch ? Number(lMatch[1]) : null,
+        matched,
+      });
     }
     const selfClosing = match[4] === "/" || voidTags.has(tag);
     if (!selfClosing) stack.push(el);
@@ -284,10 +289,10 @@ function scanAnimated(svg, rules) {
 
 async function gateMotion(files) {
   const issues = [];
-  let totalAnimated = 0;
-  let maxDelay = 0;
-  let worstCompletion = { pct: 0, file: "" };
-  let worstDelay = { delay: 0, file: "" };
+  let totalLoops = 0;
+  let totalAppears = 0;
+  let maxLoopDelay = 0;
+  let maxLoopFile = "";
   for (const file of files) {
     const svg = await fs.readFile(path.join(CARDS_DIR, file), "utf8");
     const styleMatch = /<style>([\s\S]*?)<\/style>/.exec(svg);
@@ -305,53 +310,53 @@ async function gateMotion(files) {
     }
 
     const keyframes = parseKeyframes(css);
-    const out = keyframes.get("out");
-    if (!out) {
-      issues.push(`${file}: missing out keyframes`);
+    if (keyframes.has("out")) {
+      issues.push(`${file}: fade-out keyframes are not allowed (content must never disappear)`);
+    }
+
+    const appear = keyframes.get("appear");
+    if (!appear) {
+      issues.push(`${file}: missing appear keyframes`);
     } else {
-      const opacityAt = (pct) => (out.get(pct) || []).find(([prop]) => prop === "opacity")?.[1];
-      if (opacityAt(0) !== "0" || opacityAt(14) !== "0" || opacityAt(15) !== "1" || opacityAt(82) !== "1" || opacityAt(100) !== "0") {
-        issues.push(`${file}: out keyframes do not match the 14-82% visible window`);
+      const props = new Set();
+      for (const decls of appear.values()) for (const [prop] of decls) props.add(prop);
+      const illegal = [...props].filter((prop) => prop !== "opacity");
+      if (illegal.length) issues.push(`${file}: appear animates non-opacity properties (${illegal.join(",")})`);
+      const op = (pct) => (appear.get(pct) || []).find(([prop]) => prop === "opacity")?.[1];
+      if (op(0) !== "0" || op(100) !== "1") {
+        issues.push(`${file}: appear must fade opacity 0 -> 1 once`);
       }
     }
 
-    // Performance + continuity checks on every keyframe set:
-    //  - only transform/opacity/timing-function may animate
-    //  - entrance settles by 40%
-    //  - at least two visible idle keyframes keep the element moving until 82%
-    const keyframeStats = new Map();
-    const allowedProps = new Set(["transform", "opacity", "animation-timing-function"]);
+    // Loop keyframes must be seamless, transform-only and never touch opacity.
+    const loopNames = new Set();
     for (const [name, frames] of keyframes) {
-      if (name === "out") continue;
+      if (name === "appear") continue;
+      loopNames.add(name);
       const props = new Set();
       for (const decls of frames.values()) for (const [prop] of decls) props.add(prop);
-      const illegal = [...props].filter((prop) => !allowedProps.has(prop));
+      if (props.has("opacity")) {
+        issues.push(`${file}: @keyframes ${name} animates opacity (looping content would disappear)`);
+      }
+      const illegal = [...props].filter((prop) => !["transform", "animation-timing-function", "opacity"].includes(prop));
       if (illegal.length) {
         issues.push(`${file}: @keyframes ${name} animates non-composited properties (${illegal.join(",")})`);
       }
-      if (!frames.has(14)) issues.push(`${file}: @keyframes ${name} does not start at 14%`);
-      const pcts = [...frames.keys()];
-      const enterPcts = pcts.filter((pct) => pct > 0 && pct <= 40);
-      const enterEnd = enterPcts.length ? Math.max(...enterPcts) : null;
-      if (enterEnd == null) {
-        issues.push(`${file}: @keyframes ${name} has no entrance settle by 40%`);
-        keyframeStats.set(name, { enterEnd: 40 });
-        continue;
+      const transformAt = (pct) => (frames.get(pct) || []).find(([prop]) => prop === "transform")?.[1];
+      const start = transformAt(0);
+      const end = transformAt(100);
+      if (start == null || end == null) {
+        issues.push(`${file}: @keyframes ${name} is missing 0% or 100% transform`);
+      } else if (start !== end) {
+        issues.push(`${file}: @keyframes ${name} is not seamless (0% ${start} != 100% ${end})`);
       }
-      const restFrame = frames.get(enterEnd) || [];
-      const restTransform = restFrame.find(([prop]) => prop === "transform")?.[1] ?? null;
-      const restOpacity = restFrame.find(([prop]) => prop === "opacity")?.[1] ?? null;
-      let idleMotions = 0;
+      let movingFrames = 0;
       for (const [pct, decls] of frames) {
-        if (pct <= 40 || pct >= 82) continue;
+        if (pct <= 0 || pct >= 100) continue;
         const tr = decls.find(([prop]) => prop === "transform")?.[1];
-        const op = decls.find(([prop]) => prop === "opacity")?.[1];
-        if ((tr != null && tr !== restTransform) || (op != null && op !== restOpacity)) idleMotions += 1;
+        if (tr != null && tr !== start) movingFrames += 1;
       }
-      if (idleMotions < 2) {
-        issues.push(`${file}: @keyframes ${name} holds static between 40% and 82% (${idleMotions} idle keyframes)`);
-      }
-      keyframeStats.set(name, { enterEnd });
+      if (movingFrames < 1) issues.push(`${file}: @keyframes ${name} has no intermediate motion`);
     }
 
     const rulesCss = stripAtRules(stripAtRules(css, "@keyframes"), "@media");
@@ -373,59 +378,80 @@ async function gateMotion(files) {
         issues.push(`${file}: animation "${anim}" has no matching @keyframes`);
         continue;
       }
-      const duration = /(?:^|\s)([0-9.]+)s(?:\s|$)/.exec(anim)?.[1];
-      if (duration !== "12") issues.push(`${file}: animation "${anim}" is not 12s`);
-      if (!/\binfinite\b/.test(anim)) issues.push(`${file}: animation "${anim}" is not infinite`);
-      rules.push({ selectors, animationName: name });
+      const duration = Number(/(?:^|\s)([0-9.]+)s(?:\s|$)/.exec(anim)?.[1]);
+      const infinite = /\binfinite\b/.test(anim);
+      const kind = name === "appear" ? "appear" : "loop";
+      if (kind === "appear") {
+        if (infinite) issues.push(`${file}: appear animation must run once, not infinite`);
+        if (!(duration > 0 && duration <= 1)) issues.push(`${file}: appear duration ${duration}s must be <= 1s`);
+      } else {
+        if (duration !== 12) issues.push(`${file}: loop animation "${anim}" is not 12s`);
+        if (!infinite) issues.push(`${file}: loop animation "${anim}" is not infinite`);
+        if (!loopNames.has(name)) issues.push(`${file}: loop animation "${name}" has no valid keyframes`);
+      }
+      rules.push({ selectors, animationName: name, kind });
     }
 
     const animated = scanAnimated(svg, rules);
-    totalAnimated += animated.length;
     if (animated.length === 0) issues.push(`${file}: no animated elements found`);
-    if (animated.length > 140) {
-      issues.push(`${file}: ${animated.length} animated elements exceeds the 140-element performance budget`);
-    }
-    const delays = new Set();
+    let loops = 0;
+    let appears = 0;
+    const loopDelays = new Set();
+    const appearDelays = new Set();
     for (const el of animated) {
-      if (el.delay == null) {
-        issues.push(`${file}: <${el.tag}> matches an animation rule but has no --d delay style`);
-        continue;
-      }
-      delays.add(el.delay);
-      if (el.delay < 0) issues.push(`${file}: negative delay ${el.delay}`);
       if (el.matched.length !== 1) {
-        issues.push(`${file}: <${el.tag}> with delay ${el.delay}s matched ${el.matched.length} animation rules`);
+        issues.push(`${file}: <${el.tag}> matched ${el.matched.length} animation rules`);
         continue;
       }
-      const animName = el.matched[0].animationName;
-      const stats = keyframeStats.get(animName);
-      if (!stats) {
-        issues.push(`${file}: <${el.tag}> uses ${animName} with no keyframe stats`);
-        continue;
+      const rule = el.matched[0];
+      if (rule.kind === "appear") {
+        appears += 1;
+        let delay = el.dDelay;
+        if (delay == null) {
+          if (!el.classes.includes("scene")) {
+            issues.push(`${file}: appear element <${el.tag}> is missing --d delay`);
+            continue;
+          }
+          delay = 0;
+        }
+        if (delay < 0) issues.push(`${file}: negative appear delay ${delay}s`);
+        if (delay > 1 + 1e-9) issues.push(`${file}: appear delay ${delay}s exceeds 1s`);
+        if (el.lDelay != null) issues.push(`${file}: appear element also carries --l`);
+        appearDelays.add(delay);
+      } else {
+        loops += 1;
+        if (el.lDelay == null) {
+          issues.push(`${file}: loop element <${el.tag}> is missing --l delay`);
+          continue;
+        }
+        const delay = el.lDelay;
+        if (delay < 0) issues.push(`${file}: negative loop delay ${delay}s`);
+        if (delay > 2 + 1e-9) issues.push(`${file}: loop delay ${delay}s exceeds 2s`);
+        if (el.dDelay != null) issues.push(`${file}: loop element also carries --d`);
+        loopDelays.add(delay);
+        if (delay > maxLoopDelay) {
+          maxLoopDelay = delay;
+          maxLoopFile = file;
+        }
       }
-      const completion = (el.delay / 12) * 100 + stats.enterEnd;
-      if (completion > 82 + 1e-6) {
-        issues.push(
-          `${file}: wave completes at ${completion.toFixed(2)}% (>82%) for delay ${el.delay}s in ${animName}`,
-        );
-      }
-      if (el.delay > 1.6 + 1e-9) {
-        issues.push(
-          `${file}: delay ${el.delay}s exceeds 1.6s (restart would happen while the scene is visible) in ${animName}`,
-        );
-      }
-      if (completion > worstCompletion.pct) worstCompletion = { pct: completion, file };
-      if (el.delay > maxDelay) maxDelay = el.delay;
-      if (el.delay > worstDelay.delay) worstDelay = { delay: el.delay, file };
     }
-    if (delays.size < 2) issues.push(`${file}: stagger missing (only ${delays.size} distinct delay)`);
+    totalLoops += loops;
+    totalAppears += appears;
+    if (loops < 2) issues.push(`${file}: only ${loops} continuous loop element(s)`);
+    if (loops > 20) issues.push(`${file}: ${loops} loop elements exceeds the 20-element performance budget`);
+    if (appears < loops + 1) issues.push(`${file}: ${loops} loops need entrance wrappers plus the scene fade`);
+    if (loopDelays.size < 2) issues.push(`${file}: loop stagger missing (only ${loopDelays.size} distinct delay)`);
+    if (appearDelays.size < 2) issues.push(`${file}: entrance stagger missing (only ${appearDelays.size} distinct delay)`);
   }
-  if (totalAnimated > 900) {
-    issues.push(`total animated elements ${totalAnimated} exceeds the 900-element performance budget`);
+  if (totalLoops > 160) {
+    issues.push(`total loop elements ${totalLoops} exceeds the 160-element performance budget`);
+  }
+  if (totalAppears > 200) {
+    issues.push(`total entrance elements ${totalAppears} exceeds the 200-element budget`);
   }
   issues.forEach(fail);
   console.log(
-    `Gate 4 motion audit: ${issues.length} issues (${files.length} SVGs, ${totalAnimated} animated elements, budget 900; all 12s infinite, transform/opacity only; continuous idle motion in every keyframe; max delay ${maxDelay.toFixed(3)}s in ${worstDelay.file} <= 1.6s; latest entrance ${worstCompletion.pct.toFixed(2)}% <= 82% in ${worstCompletion.file})`,
+    `Gate 4 motion audit: ${issues.length} issues (${files.length} SVGs, ${totalLoops} continuous loops + ${totalAppears} one-shot entrances; budget 160 loops / 20 per card; all loops 12s infinite, transform-only, seamless 0%=100%, no opacity; appear is one-shot opacity 0->1; max loop delay ${maxLoopDelay.toFixed(3)}s in ${maxLoopFile} <= 2s; nothing fades out)`,
   );
 }
 
@@ -500,8 +526,12 @@ async function gateConsistency(data, config, files) {
 
   if (process.env.EXPECT_LIVE === "1") {
     const { stats, contributions } = data;
-    if (stats.commits < 40 || stats.commits > 65) issues.push(`live commits ${stats.commits} not ≈51`);
-    if (contributions.total < 120 || contributions.total > 170) issues.push(`live contributions ${contributions.total} not ≈142`);
+    // New repo baseline (Dec 2026): 27 commits / 117 contributions. Keep a
+    // wide plausible range so normal growth never fails the daily workflow.
+    if (stats.commits < 20 || stats.commits > 300) issues.push(`live commits ${stats.commits} not plausible (baseline 27)`);
+    if (contributions.total < 95 || contributions.total > 1000) {
+      issues.push(`live contributions ${contributions.total} not plausible (baseline 117)`);
+    }
     for (const name of ["discord-vr-status", "colabridge"]) {
       if (!projects.some((p) => p.name === name)) issues.push(`live open project ${name} missing`);
     }
