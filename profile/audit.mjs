@@ -3,7 +3,7 @@
 //   1. Text-overflow audit (JetBrains Mono advance = 0.6em)
 //   2. XML validity via sharp
 //   3. Empty-data edge: 0 repos -> 0 project cards, no projects section, no stale files
-//   4. Motion audit: 12s infinite, non-negative delays, waves settle inside 14-82%
+//   4. Motion audit: 12s infinite, transform-only, seamless, no opacity/hiding, immediate phase offsets
 //   5. Data/README consistency + payload budget
 // Set EXPECT_LIVE=1 to also assert the delivery-time live snapshot.
 import fs from "node:fs/promises";
@@ -154,7 +154,7 @@ async function gateEmptyData(data) {
       if (cards.includes("project-stale-dark.svg")) issues.push("stale project card survived rm -rf");
       if (cards.length !== 22) issues.push(`expected 22 empty-data cards, found ${cards.length}`);
       const readme = await fs.readFile(path.join(outRoot, "README.md"), "utf8");
-      if (/Projects<\/h2>|##\s+Projects/i.test(readme)) issues.push("projects section still present in README");
+      if (/Featured Projects<\/h2>|##\s+Featured Projects/i.test(readme)) issues.push("projects section still present in README");
       if (/project-/.test(readme)) issues.push("README still references project cards");
       if (!/no language data yet/i.test(readme)) issues.push("empty languages card alt text missing");
       console.log(`Gate 3 empty-data edge: ${issues.length} issues (${cards.length} cards, 0 project cards, projects section hidden, stale card removed)`);
@@ -457,8 +457,8 @@ async function gateConsistency(data, config, files) {
     }
   }
   if (projects.length === 0) {
-    if (/Projects<\/h2>|##\s+Projects/i.test(readme)) issues.push("projects section present with zero projects");
-  } else if (!/<h2 align="center">Projects<\/h2>/.test(readme)) {
+    if (/Featured Projects<\/h2>|##\s+Featured Projects/i.test(readme)) issues.push("projects section present with zero projects");
+  } else if (!/<h2 align="center">Featured Projects<\/h2>/.test(readme)) {
     issues.push("projects section heading missing");
   }
 

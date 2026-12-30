@@ -24,11 +24,6 @@ export function sec(value) {
   return `${String(rounded).replace(/^(-?)0\./, "$1.")}s`;
 }
 
-// Every animated element carries style="--d:<seconds>". All motion is 12s.
-export function delayStyle(seconds) {
-  return `style="--d:${sec(seconds)}"`;
-}
-
 /**
  * Build a <text> element. font-size, fill, font-weight, text-anchor and
  * letter-spacing stay as attributes so the QA audits can measure them without
@@ -44,7 +39,6 @@ export function text(x, y, value, opts = {}) {
     opacity,
     cls,
     dy,
-    delay,
   } = opts;
   let attrs = `x="${fmt(x)}" y="${fmt(y)}" font-size="${fmt(size)}" fill="${fill}"`;
   if (weight) attrs += ` font-weight="${weight}"`;
@@ -53,7 +47,6 @@ export function text(x, y, value, opts = {}) {
   if (opacity != null) attrs += ` opacity="${fmt(opacity)}"`;
   if (cls) attrs += ` class="${cls}"`;
   if (dy != null) attrs += ` dy="${fmt(dy)}"`;
-  if (delay != null) attrs += ` style="--d:${sec(delay)}"`;
   return `<text ${attrs}>${escText(value)}</text>`;
 }
 
@@ -90,7 +83,7 @@ export const REDUCED_MOTION =
   "@media (prefers-reduced-motion: reduce){.scene,.scene [style]{animation:none !important;opacity:1 !important;transform:none !important}}";
 
 /**
- * Strip comments, newlines and whitespace between tags; trim animation delays.
+ * Strip comments, newlines and whitespace between tags; keep CSS values compact.
  * Never touches text content (no double spaces are emitted in card copy).
  */
 export function minifySvg(svg) {
@@ -108,7 +101,7 @@ export function assembleSvg({ width, height, theme, css, body, fontBase64, label
   const font = `@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 900;src:url(data:font/woff2;base64,${fontBase64}) format('woff2')}`;
   const base = `text{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}`;
   const style = `<style>${font}${base}${css}${REDUCED_MOTION}</style>`;
-  const frame = `<rect width="${width}" height="${height}" rx="16" fill="${theme.card}" stroke="${theme.border}"/>`;
+  const frame = `<rect width="${width}" height="${height}" rx="22" fill="${theme.card}" stroke="${theme.border}" stroke-width="1.5"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escAttr(label)}">${style}${frame}${body}</svg>`;
   return minifySvg(svg);
 }

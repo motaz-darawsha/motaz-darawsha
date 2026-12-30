@@ -130,14 +130,16 @@ function buildReadme({ config, data, labels }) {
     for (let i = 0; i < projectBlocks.length; i += 2) {
       rows.push(centered(projectBlocks.slice(i, i + 2)));
     }
-    parts.push(`<h2 align="center">Projects</h2>\n\n${rows.join("\n\n")}`);
+    parts.push(`<h2 align="center">Featured Projects</h2>\n\n${rows.join("\n\n")}`);
   }
 
   const linkBlocks = (config.links || []).map((link) => {
     const name = `link-${link.slug}`;
     return picture(name, labels.get(name), "23%", link.href);
   });
-  if (linkBlocks.length) parts.push(centered(linkBlocks));
+  if (linkBlocks.length) {
+    parts.push(`<h2 align="center">Connect</h2>\n\n${centered(linkBlocks)}`);
+  }
 
   parts.push(full("footer"));
 

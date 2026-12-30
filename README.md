@@ -10,7 +10,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/about-dark.svg">
-    <img src="profile/cards/about-light.svg" alt="About Motaz Darawsha — git log with 4 entries" width="100%">
+    <img src="profile/cards/about-light.svg" alt="About Motaz Darawsha — 4 notes" width="100%">
   </picture>
 </p>
 
@@ -24,7 +24,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg">
-    <img src="profile/cards/stats-light.svg" alt="Stats: 29 commits, 1 pull requests, 7 issues, 2 stars, 3 repos (log scale)" width="49%">
+    <img src="profile/cards/stats-light.svg" alt="Stats: 28 commits, 6 pull requests, 7 issues, 2 stars, 3 repos (log scale)" width="49%">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg">
@@ -35,11 +35,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg">
-    <img src="profile/cards/streak-light.svg" alt="119 contributions in the last 52 weeks. Longest streak 5 days." width="100%">
+    <img src="profile/cards/streak-light.svg" alt="118 contributions in the last 52 weeks. Longest streak 5 days." width="100%">
   </picture>
 </p>
 
-<h2 align="center">Projects</h2>
+<h2 align="center">Featured Projects</h2>
 
 <p align="center">
   <picture>
@@ -51,6 +51,8 @@
     <img src="profile/cards/project-colabridge-light.svg" alt="colabridge — Self-hosted MCP gateway for Google Colab: one stable endpoint, Google OAuth, persistent GPU runtimes and kernels, resumable executions, file transfer. Deploy on a domain, public IP, private IP or localhost. (0 stars)" width="49%">
   </picture>
 </p>
+
+<h2 align="center">Connect</h2>
 
 <p align="center">
   <a href="https://github.com/motaz-darawsha"><picture>
