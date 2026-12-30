@@ -1,0 +1,59 @@
+{
+  "username": "motaz-darawsha",
+  "fullName": "Motaz Darawsha",
+  "role": "Backend Engineer — Node.js · TypeScript",
+  "location": "Palestine",
+  "site": "imotaz.com",
+  "avatarUrl": "https://avatars.githubusercontent.com/u/250033367?v=4",
+  "avatarFile": "profile/avatar.jpg",
+  "about": [
+    { "tag": "now", "text": "Backend engineer building self-hosted developer tools" },
+    { "tag": "core", "text": "Node.js and TypeScript across APIs, protocols and bots" },
+    { "tag": "ship", "text": "Google Colab MCP gateway and Discord presence tooling" },
+    { "tag": "base", "text": "Palestine · English and Arabic docs · MIT open source" }
+  ],
+  "stack": [
+    { "slug": "nodedotjs", "label": "Node.js" },
+    { "slug": "typescript", "label": "TypeScript" },
+    { "slug": "javascript", "label": "JavaScript" },
+    { "slug": "openjdk", "label": "Java" },
+    { "slug": "express", "label": "Express" },
+    { "slug": "sqlite", "label": "SQLite" },
+    { "slug": "postgresql", "label": "PostgreSQL" },
+    { "slug": "discord", "label": "Discord" },
+    { "slug": "discorddotjs", "label": "discord.js" },
+    { "slug": "docker", "label": "Docker" },
+    { "slug": "nginx", "label": "NGINX" },
+    { "slug": "caddy", "label": "Caddy" },
+    { "slug": "git", "label": "Git" },
+    { "slug": "githubactions", "label": "GitHub Actions" },
+    { "slug": "googlecolab", "label": "Google Colab" },
+    { "slug": "linux", "label": "Linux" }
+  ],
+  "links": [
+    {
+      "slug": "github",
+      "label": "GitHub",
+      "value": "motaz-darawsha",
+      "href": "https://github.com/motaz-darawsha"
+    },
+    {
+      "slug": "x",
+      "label": "X",
+      "value": "@MotaxXa",
+      "href": "https://x.com/MotaxXa"
+    },
+    {
+      "slug": "discord",
+      "label": "Discord",
+      "value": "91jq",
+      "href": "https://discord.com/users/91jq"
+    },
+    {
+      "slug": "gmail",
+      "label": "Email",
+      "value": "me@imotaz.com",
+      "href": "mailto:me@imotaz.com"
+    }
+  ]
+}

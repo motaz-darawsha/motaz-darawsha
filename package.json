@@ -1,0 +1,21 @@
+{
+  "name": "motaz-darawsha-profile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-updating, animated GitHub profile README rendered as static SVG cards.",
+  "type": "module",
+  "scripts": {
+    "fetch": "node profile/fetch.mjs",
+    "render": "node profile/render.mjs",
+    "audit": "node profile/audit.mjs",
+    "build": "npm run fetch && npm run render && npm run audit"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "simple-icons": "^16.42.0",
+    "subset-font": "^2.10.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
