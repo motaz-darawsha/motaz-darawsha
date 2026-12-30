@@ -101,7 +101,7 @@ export function assembleSvg({ width, height, theme, css, body, fontBase64, label
   const font = `@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 900;src:url(data:font/woff2;base64,${fontBase64}) format('woff2')}`;
   const base = `text{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}`;
   const style = `<style>${font}${base}${css}${REDUCED_MOTION}</style>`;
-  const frame = `<rect width="${width}" height="${height}" rx="22" fill="${theme.card}" stroke="${theme.border}" stroke-width="1.5"/>`;
+  const frame = `<rect width="${width}" height="${height}" rx="24" fill="${theme.card}" stroke="${theme.border}" stroke-width="1.5"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escAttr(label)}">${style}${frame}${body}</svg>`;
   return minifySvg(svg);
 }
