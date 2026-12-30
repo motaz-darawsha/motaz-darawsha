@@ -3,17 +3,18 @@ import { EASE } from "./theme.mjs";
 import { fmt, sec, text, textWidth, wrapText } from "./svg.mjs";
 
 // ---------------------------------------------------------------------------
-// Motion — calm, continuous, visible.
-// No entrance fade, no fade-out, no opacity animation. Every animated group
-// runs a seamless 12s infinite transform loop, started at frame 0 via a
-// negative phase offset, so motion begins immediately and never hides content.
+// Motion v3 — "aurora drift".
+// Cards are fully visible from frame 0: no entrance fade, no fade-out, no
+// opacity animation anywhere. Every animated group runs a seamless 12s
+// infinite transform loop, started at frame 0 via a negative phase offset, so
+// motion begins immediately and content never disappears or resets.
 // ---------------------------------------------------------------------------
 const K = {
-  drift: `@keyframes drift{0%{transform:translate(0,0);animation-timing-function:${EASE.momentum}}33%{transform:translate(3px,-2px);animation-timing-function:${EASE.spring}}66%{transform:translate(-2px,-4px);animation-timing-function:${EASE.gravity}}100%{transform:translate(0,0)}}`,
-  float: `@keyframes float{0%{transform:translateY(0);animation-timing-function:${EASE.momentum}}25%{transform:translateY(-4px);animation-timing-function:${EASE.spring}}50%{transform:translateY(0);animation-timing-function:${EASE.gravity}}75%{transform:translateY(3px);animation-timing-function:${EASE.momentum}}100%{transform:translateY(0)}}`,
-  glide: `@keyframes glide{0%{transform:translateX(0);animation-timing-function:${EASE.gravity}}30%{transform:translateX(4px);animation-timing-function:${EASE.spring}}65%{transform:translateX(-2px);animation-timing-function:${EASE.momentum}}100%{transform:translateX(0)}}`,
-  tilt: `@keyframes tilt{0%{transform:rotate(-3deg);animation-timing-function:${EASE.gravity}}50%{transform:rotate(3deg);animation-timing-function:${EASE.spring}}100%{transform:rotate(-3deg)}}`,
-  breathe: `@keyframes breathe{0%{transform:scale(1);animation-timing-function:${EASE.momentum}}50%{transform:scale(1.04);animation-timing-function:${EASE.gravity}}100%{transform:scale(1)}}`,
+  drift: `@keyframes drift{0%{transform:translate(0,0);animation-timing-function:${EASE.momentum}}33%{transform:translate(4px,-3px);animation-timing-function:${EASE.spring}}66%{transform:translate(-3px,-5px);animation-timing-function:${EASE.gravity}}100%{transform:translate(0,0)}}`,
+  float: `@keyframes float{0%{transform:translateY(0);animation-timing-function:${EASE.momentum}}25%{transform:translateY(-5px);animation-timing-function:${EASE.spring}}50%{transform:translateY(0);animation-timing-function:${EASE.gravity}}75%{transform:translateY(4px);animation-timing-function:${EASE.momentum}}100%{transform:translateY(0)}}`,
+  glide: `@keyframes glide{0%{transform:translateX(0);animation-timing-function:${EASE.gravity}}30%{transform:translateX(5px);animation-timing-function:${EASE.spring}}65%{transform:translateX(-3px);animation-timing-function:${EASE.momentum}}100%{transform:translateX(0)}}`,
+  tilt: `@keyframes tilt{0%{transform:rotate(-4deg);animation-timing-function:${EASE.gravity}}50%{transform:rotate(4deg);animation-timing-function:${EASE.spring}}100%{transform:rotate(-4deg)}}`,
+  breathe: `@keyframes breathe{0%{transform:scale(1);animation-timing-function:${EASE.momentum}}50%{transform:scale(1.06);animation-timing-function:${EASE.gravity}}100%{transform:scale(1)}}`,
 };
 
 const LOOP_RULE = {
@@ -31,6 +32,8 @@ function scene(loops, css = "") {
   return `${rules}${css}${keyframes}`;
 }
 
+// A single group with a negative phase offset: motion is already underway at
+// frame 0 and staggered against neighbours, with no wrapper and no wait.
 function loop(loopClass, phase, content) {
   return `<g class="${loopClass}" style="--l:${sec(-phase)}">${content}</g>`;
 }
@@ -62,121 +65,131 @@ function card(name, width, height, label, css, body) {
   return { name, width, height, label, css, body };
 }
 
-function esc(v) {
-  return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function grad(id, stops, x1 = "0", y1 = "0", x2 = "1", y2 = "0") {
+  return `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops
+    .map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`)
+    .join("")}</linearGradient>`;
 }
 
-function defs(theme, id) {
-  return (
-    `<defs>` +
-    `<linearGradient id="${id}-glass" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0%" stop-color="${theme.glassBorder}" stop-opacity="${theme.glassTop}"/>` +
-    `<stop offset="100%" stop-color="${theme.glassBorder}" stop-opacity="${theme.glassBottom}"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="${id}-accent" x1="0" y1="0" x2="1" y2="0">` +
-    `<stop offset="0%" stop-color="${theme.accent}"/>` +
-    `<stop offset="100%" stop-color="${theme.secondary}"/>` +
-    `</linearGradient>` +
-    `</defs>`
-  );
-}
-
-function bg(theme, w, h) {
-  return (
-    `<rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="23" fill="${theme.card}"/>` +
-    `<circle cx="${w - 140}" cy="70" r="120" fill="${theme.blobA}" fill-opacity="${theme.blobAOpacity}"/>` +
-    `<circle cx="120" cy="${h - 40}" r="100" fill="${theme.blobB}" fill-opacity="${theme.blobBOpacity}"/>`
-  );
-}
-
-function panel(theme, x, y, w, h, r = 18) {
-  return (
-    `<rect x="${x + 1}" y="${y + 2}" width="${w}" height="${h}" rx="${r}" fill="${theme.shadow}" fill-opacity="${theme.shadowOpacity}"/>` +
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#g-glass)" stroke="${theme.glassBorder}" stroke-opacity="${theme.glassBorderOpacity}" stroke-width="1"/>` +
-    `<line x1="${x + 18}" y1="${y + 1}" x2="${x + w - 18}" y2="${y + 1}" stroke="${theme.glassBorder}" stroke-opacity="0.35" stroke-width="1"/>`
-  );
-}
-
-function section(theme, x, rightX, label, right) {
-  return (
-    `<rect x="${x}" y="28" width="4" height="16" rx="2" fill="${theme.accent}"/>` +
-    text(x + 14, 42, label, { size: 12, weight: 800, fill: theme.text, spacing: 1.2 }) +
-    (right ? text(rightX, 42, right, { size: 11, fill: theme.subtext, anchor: "end" }) : "")
-  );
-}
-
+// Fill colours live in tiny shared classes so dense pixel cells do not repeat
+// hex values in attributes.
 function avatarFillCss(theme) {
   return theme.avatarShades.map((color, i) => `.a${i}{fill:${color}}`).join("");
 }
+
 function rampFillCss(theme) {
   return `${theme.ramp.map((color, i) => `.f${i}{fill:${color}}`).join("")}.fe{fill:${theme.empty}}`;
 }
 
+function sectionHeader(theme, x, rightX, label, right, color = theme.accent) {
+  return (
+    `<rect x="${x}" y="27" width="5" height="17" rx="2.5" fill="${color}"/>` +
+    text(x + 16, 41, label, { size: 12, weight: 800, fill: theme.text, spacing: 1.5 }) +
+    (right ? text(rightX, 41, right, { size: 11, fill: theme.subtext, anchor: "end" }) : "")
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Header
+// Header — terminal prompt, gradient name, chips, pixel avatar in a frame
 // ---------------------------------------------------------------------------
 export function headerCard(theme, { config, avatar }) {
   const W = 1280;
   const H = 300;
+  const avatarX = 1064;
+  const avatarY = 70;
   const cell = 4;
-  const avatarX = 1048;
-  const avatarY = 76;
 
+  // Dense 40x40 avatar stays one group: 1,600 cells, one compositor layer.
   const avatarRows = [];
   for (let y = 0; y < 40; y++) {
     const cells = [];
-    for (let x = 0; x < 40; x++) cells.push(`<rect x="${x * cell}" class="a${avatar[y][x]}"/>`);
+    for (let x = 0; x < 40; x++) {
+      cells.push(`<rect x="${x * cell}" class="a${avatar[y][x]}"/>`);
+    }
     avatarRows.push(`<g transform="translate(0,${y * cell})">${cells.join("")}</g>`);
   }
 
-  const chips = [
-    [config.location, theme.secondary],
-    [config.site, theme.secondaryMid],
-    ["open source", theme.accent],
+  const chips = [];
+  const chipData = [
+    [config.location, theme.accent],
+    [config.site, theme.accent5],
+    ["open source", theme.accent2],
   ];
-  let chipX = 56;
-  const chipSvg = chips
-    .map(([value, color]) => {
-      const w = Math.ceil(24 + textWidth(value, 12) + 14);
-      const out =
-        panel(theme, chipX, 214, w, 34, 17) +
-        `<circle cx="${chipX + 14}" cy="231" r="3.5" fill="${color}"/>` +
-        text(chipX + 24, 236, value, { size: 12, weight: 600, fill: theme.text });
-      chipX += w + 10;
-      return out;
-    })
-    .join("");
+  let chipX = 64;
+  for (const [value, color] of chipData) {
+    const w = Math.ceil(24 + textWidth(value, 12) + 12);
+    chips.push(
+      `<rect x="${chipX}" y="208" width="${w}" height="34" rx="17" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+        `<circle cx="${chipX + 14}" cy="225" r="3.5" fill="${color}"/>` +
+        text(chipX + 24, 230, value, { size: 12, weight: 600, fill: theme.text }),
+    );
+    chipX += w + 10;
+  }
 
-  const css = scene(["drift", "float", "glide", "breathe"], `.av rect{width:${cell}px;height:${cell}px}` + avatarFillCss(theme));
+  const defs =
+    `<defs>` +
+    `<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">` +
+    `<circle cx="2" cy="2" r="1.2" fill="${theme.border}"/>` +
+    `</pattern>` +
+    grad("hg", [
+      ["0", theme.accent],
+      ["0.55", theme.accent5],
+      ["1", theme.accent2],
+    ]) +
+    `</defs>`;
+
+  const css = scene(
+    ["drift", "float", "glide", "breathe"],
+    `.av rect{width:${cell}px;height:${cell}px}` + avatarFillCss(theme),
+  );
+
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    panel(theme, 32, 28, 1216, 244, 22) +
-    text(56, 62, "motaz@darawsha:~$", { size: 12, fill: theme.subtext }) +
-    text(214, 62, "whoami", { size: 12, fill: theme.secondary }) +
-    loop("drift", 0.1, text(56, 132, config.fullName, { size: 60, weight: 800, fill: "url(#g-accent)" })) +
-    loop("float", 0.28, text(58, 176, config.role, { size: 20, weight: 600, fill: theme.text })) +
-    loop("glide", 0.42, chipSvg) +
-    panel(theme, 1038, 66, 180, 180, 28) +
+    defs +
+    `<rect x="1" y="1" width="1278" height="298" rx="21" fill="url(#dots)"/>` +
+    `<rect x="34" y="42" width="4" height="216" rx="2" fill="url(#hg)"/>` +
+    loop(
+      "glide",
+      0.15,
+      `<circle cx="66" cy="44" r="5" fill="${theme.accent4}"/>` +
+        `<circle cx="84" cy="44" r="5" fill="${theme.accent3}"/>` +
+        `<circle cx="102" cy="44" r="5" fill="${theme.accent}"/>`,
+    ) +
+    text(122, 48, "motaz@darawsha:~$ whoami", { size: 12, fill: theme.subtext }) +
+    loop(
+      "drift",
+      0.1,
+      text(62, 132, config.fullName, { size: 64, weight: 800, fill: "url(#hg)" }),
+    ) +
+    loop("float", 0.3, text(64, 178, config.role, { size: 20, weight: 600, fill: theme.text })) +
+    loop("glide", 0.45, chips.join("")) +
+    `<rect x="1054" y="60" width="180" height="180" rx="30" fill="${theme.tileBg}" stroke="${theme.tileBorder}" stroke-width="2"/>` +
     `<g class="av" transform="translate(${avatarX},${avatarY})">` +
-    loop("float", 0.2, avatarRows.join("")) +
+    loop("float", 0.25, avatarRows.join("")) +
     `</g>` +
-    loop("breathe", 0.55, `<circle cx="1028" cy="58" r="5" fill="${theme.accent}"/>`) +
+    loop("breathe", 0.5, `<circle cx="1044" cy="54" r="5" fill="${theme.accent2}"/>`) +
+    loop("breathe", 0.7, `<circle cx="1238" cy="246" r="4" fill="${theme.accent3}"/>`) +
     `</g>`;
 
-  return card("header", W, H, `${config.fullName} — ${config.role}. ${config.location} · ${config.site}`, css, body);
+  return card(
+    "header",
+    W,
+    H,
+    `${config.fullName} — ${config.role}. ${config.location} · ${config.site}`,
+    css,
+    body,
+  );
 }
 
 // ---------------------------------------------------------------------------
-// About
+// About — 2x2 bento notes
 // ---------------------------------------------------------------------------
 export function aboutCard(theme, { config }) {
   const W = 1280;
   const H = 248;
   const rows = (config.about || []).slice(0, 4);
   const x0 = 32;
-  const y0 = 68;
+  const y0 = 64;
   const gap = 14;
   const tileW = (1216 - gap) / 2;
   const tileH = 70;
@@ -185,11 +198,11 @@ export function aboutCard(theme, { config }) {
     .map((entry, i) => {
       const x = x0 + (i % 2) * (tileW + gap);
       const y = y0 + Math.floor(i / 2) * (tileH + gap);
-      const color = i === 0 ? theme.accent : theme.secondary;
+      const color = theme.seg[i % theme.seg.length];
       const content =
-        panel(theme, 0, 0, tileW, tileH, 16) +
-        `<rect x="18" y="18" width="4" height="34" rx="2" fill="${color}"/>` +
-        text(36, 31, entry.tag.toUpperCase(), { size: 10, weight: 800, fill: color, spacing: 1 }) +
+        `<rect width="${tileW}" height="${tileH}" rx="16" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+        `<rect x="18" y="17" width="4" height="36" rx="2" fill="${color}"/>` +
+        text(36, 29, entry.tag.toUpperCase(), { size: 11, weight: 800, fill: color, spacing: 1 }) +
         text(36, 52, entry.text, { size: 14, fill: theme.text });
       return `<g transform="translate(${x},${y})">${loop("drift", i * 0.18, content)}</g>`;
     })
@@ -198,9 +211,7 @@ export function aboutCard(theme, { config }) {
   const css = scene(["drift"]);
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    section(theme, 32, 1248, "ABOUT", "// notes") +
+    sectionHeader(theme, 32, 1248, "ABOUT", "// notes") +
     tiles +
     `</g>`;
 
@@ -208,16 +219,16 @@ export function aboutCard(theme, { config }) {
 }
 
 // ---------------------------------------------------------------------------
-// Stack
+// Stack — 4x4 rounded tool chips, one drifting row group each
 // ---------------------------------------------------------------------------
 export function stackCard(theme, { config, icons }) {
   const W = 1280;
-  const H = 336;
+  const H = 340;
   const tools = (config.stack || []).slice(0, 16);
   const x0 = 32;
-  const y0 = 70;
+  const y0 = 68;
   const chipW = 295;
-  const chipH = 52;
+  const chipH = 54;
   const gapX = 12;
   const gapY = 10;
 
@@ -229,33 +240,42 @@ export function stackCard(theme, { config, icons }) {
       const tool = tools[i];
       if (!tool) continue;
       const x = col * (chipW + gapX);
-      const color = i % 4 === 0 ? theme.accent : theme.secondary;
+      const color = theme.seg[i % theme.seg.length];
       chips.push(
         `<g transform="translate(${x},0)">` +
-          panel(theme, 0, 0, chipW, chipH, 14) +
-          `<rect x="12" y="9" width="34" height="34" rx="10" fill="${theme.card}" fill-opacity="0.35" stroke="${theme.tileBorder}"/>` +
-          icon(tool.slug, icons, 17, 14, 24, color) +
-          text(58, 31, tool.label, { size: 13, weight: 600, fill: theme.text }) +
+          `<rect width="${chipW}" height="${chipH}" rx="14" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+          `<rect x="12" y="9" width="36" height="36" rx="11" fill="${theme.card}"/>` +
+          icon(tool.slug, icons, 18, 15, 24, color) +
+          text(60, 32, tool.label, { size: 13, weight: 600, fill: theme.text }) +
           `</g>`,
       );
     }
-    rowSvg.push(`<g transform="translate(0,${y0 + row * (chipH + gapY)})">${loop("glide", 0.05 + row * 0.2, chips.join(""))}</g>`);
+    rowSvg.push(
+      `<g transform="translate(0,${y0 + row * (chipH + gapY)})">` +
+        loop("glide", 0.05 + row * 0.2, chips.join("")) +
+        `</g>`,
+    );
   }
 
   const css = scene(["glide"]);
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    section(theme, 32, 1248, "STACK", `${tools.length} tools`) +
+    sectionHeader(theme, 32, 1248, "STACK", `${tools.length} tools`) +
     rowSvg.join("") +
     `</g>`;
 
-  return card("stack", W, H, `Stack: ${tools.map((t) => t.label).join(", ")}`, css, body);
+  return card(
+    "stack",
+    W,
+    H,
+    `Stack: ${tools.map((t) => t.label).join(", ")}`,
+    css,
+    body,
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Stats
+// Stats — five coloured log-scale bars
 // ---------------------------------------------------------------------------
 export function statsCard(theme, { data }) {
   const W = 630;
@@ -263,7 +283,7 @@ export function statsCard(theme, { data }) {
   const stats = data.stats || {};
   const entries = [
     { label: "Commits", alt: "commits", value: Number(stats.commits) || 0 },
-    { label: "Pull requests", alt: "pull requests", value: Number(stats.prs) || 0 },
+    { label: "PRs", alt: "pull requests", value: Number(stats.prs) || 0 },
     { label: "Issues", alt: "issues", value: Number(stats.issues) || 0 },
     { label: "Stars", alt: "stars", value: Number(stats.stars) || 0 },
     { label: "Repos", alt: "repos", value: Number(stats.repos) || 0 },
@@ -273,36 +293,43 @@ export function statsCard(theme, { data }) {
 
   const rows = entries
     .map((entry, i) => {
-      const color = i === 0 ? theme.accent : theme.secondary;
-      const barW = entry.value > 0 ? Math.max(16, (trackW * Math.log10(entry.value + 1)) / Math.log10(maxVal + 1)) : 0;
+      const color = theme.seg[i % theme.seg.length];
+      const barW =
+        entry.value > 0
+          ? Math.max(16, (trackW * Math.log10(entry.value + 1)) / Math.log10(maxVal + 1))
+          : 0;
       const content =
-        text(24, 14, entry.label, { size: 12, weight: 600, fill: theme.subtext }) +
-        text(606, 14, String(entry.value), { size: 14, weight: 800, fill: color, anchor: "end" }) +
+        text(24, 12, entry.label, { size: 12, weight: 600, fill: theme.subtext }) +
+        text(606, 12, String(entry.value), { size: 14, weight: 800, fill: color, anchor: "end" }) +
         `<rect x="24" y="24" width="${trackW}" height="10" rx="5" fill="${theme.empty}"/>` +
-        (barW > 0 ? `<rect x="24" y="24" width="${fmt(barW)}" height="10" rx="5" fill="${color}"/>` : "");
-      return `<g transform="translate(0,${76 + i * 50})">${loop("drift", i * 0.14, content)}</g>`;
+        (barW > 0
+          ? `<rect x="24" y="24" width="${fmt(barW)}" height="10" rx="5" fill="${color}"/>`
+          : "");
+      return `<g transform="translate(0,${74 + i * 50})">${loop("drift", i * 0.14, content)}</g>`;
     })
     .join("");
 
   const css = scene(["drift"]);
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    panel(theme, 16, 16, 598, 308, 20) +
-    section(theme, 32, 598, "STATS", "log scale") +
+    sectionHeader(theme, 24, 606, "STATS", "log scale") +
     rows +
     `</g>`;
 
-  return card("stats", W, H, `Stats: ${entries.map((e) => `${e.value} ${e.alt}`).join(", ")} (log scale)`, css, body);
+  return card(
+    "stats",
+    W,
+    H,
+    `Stats: ${entries.map((e) => `${e.value} ${e.alt}`).join(", ")} (log scale)`,
+    css,
+    body,
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Languages
+// Languages — donut chart + coloured legend
 // ---------------------------------------------------------------------------
-export function languagesCard(theme, { data }) {
-  const W = 630;
-  const H = 340;
+function allocateItems(data) {
   const all = (data.languages || [])
     .map((l) => ({ name: l.name, bytes: Number(l.bytes) || 0 }))
     .filter((l) => l.bytes > 0)
@@ -313,35 +340,44 @@ export function languagesCard(theme, { data }) {
   const items = top.map((l) => ({ ...l }));
   if (otherBytes > 0) items.push({ name: "Other", bytes: otherBytes });
   items.forEach((item, i) => {
-    item.color = theme.seg[i % theme.seg.length];
+    item.color = i;
     item.percent = total ? (item.bytes / total) * 100 : 0;
   });
+  return { items, total };
+}
 
-  const cx = 154;
-  const cy = 190;
-  const r = 74;
+export function languagesCard(theme, { data }) {
+  const W = 630;
+  const H = 340;
+  const { items, total } = allocateItems(data);
+  const cx = 150;
+  const cy = 184;
+  const r = 76;
   const C = 2 * Math.PI * r;
-  const rings = [`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${theme.empty}" stroke-width="22"/>`];
+
+  const rings = [`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${theme.empty}" stroke-width="24"/>`];
   let offset = 0;
   for (const item of items) {
     const len = (item.percent / 100) * C;
     rings.push(
-      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${item.color}" stroke-width="22" ` +
-        `stroke-dasharray="${fmt(len)} ${fmt(C - len)}" stroke-dashoffset="${fmt(-offset)}" transform="rotate(-90 ${cx} ${cy})"/>`,
+      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${theme.seg[item.color]}" stroke-width="24" ` +
+        `stroke-dasharray="${fmt(len)} ${fmt(C - len)}" stroke-dashoffset="${fmt(-offset)}" ` +
+        `transform="rotate(-90 ${cx} ${cy})"/>`,
     );
     offset += len;
   }
 
   const legend = [];
   if (items.length === 0) {
-    legend.push(text(322, 126, "No language data yet", { size: 13, fill: theme.subtext }));
+    legend.push(text(322, 120, "No language data yet", { size: 13, fill: theme.subtext }));
   } else {
     items.forEach((item, i) => {
-      const y = 116 + i * 42;
+      const y = 110 + i * 42;
+      const color = theme.seg[item.color];
       const row =
-        `<circle cx="306" cy="${y - 4}" r="5" fill="${item.color}"/>` +
+        `<rect x="300" y="${y - 11}" width="12" height="12" rx="3" fill="${color}"/>` +
         text(322, y, item.name, { size: 14, weight: 700, fill: theme.text }) +
-        text(598, y, `${item.percent.toFixed(1)}%`, { size: 13, weight: 800, fill: item.color, anchor: "end" }) +
+        text(606, y, `${item.percent.toFixed(1)}%`, { size: 13, weight: 800, fill: color, anchor: "end" }) +
         text(322, y + 16, formatBytes(item.bytes), { size: 11, fill: theme.subtext });
       legend.push(loop("drift", 0.08 + i * 0.12, row));
     });
@@ -350,16 +386,13 @@ export function languagesCard(theme, { data }) {
   const css = scene(["drift", "tilt", "breathe"]);
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    panel(theme, 16, 16, 598, 308, 20) +
-    section(theme, 32, 598, "LANGUAGES", "by bytes") +
+    sectionHeader(theme, 24, 606, "LANGUAGES", "by bytes") +
     loop("tilt", 0.2, rings.join("")) +
     loop(
       "breathe",
       0.35,
-      text(cx, 186, formatBytes(total), { size: 18, weight: 800, fill: theme.text, anchor: "middle" }) +
-        text(cx, 204, "total", { size: 10, fill: theme.subtext, anchor: "middle" }),
+      text(cx, 180, formatBytes(total), { size: 19, weight: 800, fill: theme.text, anchor: "middle" }) +
+        text(cx, 197, "total", { size: 10, fill: theme.subtext, anchor: "middle" }),
     ) +
     legend.join("") +
     `</g>`;
@@ -368,11 +401,12 @@ export function languagesCard(theme, { data }) {
     items.length > 0
       ? `Languages by bytes: ${items.map((it) => `${it.name} ${it.percent.toFixed(1)}%`).join(", ")}`
       : "Languages by bytes: no language data yet";
+
   return card("languages", W, H, alt, css, body);
 }
 
 // ---------------------------------------------------------------------------
-// Activity
+// Activity — 52 weekly bars + five coloured total pills
 // ---------------------------------------------------------------------------
 export function streakCard(theme, { data }) {
   const W = 1280;
@@ -380,15 +414,18 @@ export function streakCard(theme, { data }) {
   const contrib = data.contributions || {};
   const stats = data.stats || {};
   const rawWeeks = Array.isArray(contrib.weeks) ? contrib.weeks : [];
-  const weeks = rawWeeks.slice(-52).map((w) => (Array.isArray(w.days) ? w.days : []).reduce((sum, day) => sum + (Number(day.count) || 0), 0));
+  const weeks = rawWeeks.slice(-52).map((w) =>
+    (Array.isArray(w.days) ? w.days : []).reduce((sum, day) => sum + (Number(day.count) || 0), 0),
+  );
   while (weeks.length < 52) weeks.unshift(0);
+
   const maxWeek = Math.max(1, ...weeks);
-  const x0 = 44;
-  const areaW = 1192;
+  const x0 = 32;
+  const areaW = 1216;
   const slot = areaW / 52;
-  const barW = 12;
+  const barW = 14;
   const baselineY = 200;
-  const maxH = 108;
+  const maxH = 112;
 
   const barGroups = [];
   for (let g = 0; g < 4; g++) {
@@ -397,7 +434,7 @@ export function streakCard(theme, { data }) {
       const count = weeks[i] || 0;
       const h = count > 0 ? Math.max(6, Math.round((count / maxWeek) * maxH)) : 4;
       const x = x0 + i * slot + (slot - barW) / 2;
-      const cls = count <= 0 ? "fe" : count <= 1 ? "f1" : count <= 3 ? "f2" : count <= 6 ? "f3" : "f4";
+      const cls = count <= 0 ? "fe" : count <= 1 ? "f2" : count <= 3 ? "f3" : "f4";
       rects.push(`<rect x="${fmt(x)}" y="${baselineY - h}" width="${barW}" height="${h}" rx="5" class="${cls}"/>`);
     }
     barGroups.push(loop("glide", g * 0.15, rects.join("")));
@@ -406,32 +443,30 @@ export function streakCard(theme, { data }) {
   const total = Number(contrib.total) || 0;
   const pillData = [
     ["Contributions", String(total), theme.accent],
-    ["Commits", String(Number(stats.commits) || 0), theme.secondary],
-    ["Pull requests", String(Number(stats.prs) || 0), theme.secondary],
-    ["Active days", String(Number(contrib.activeDays) || 0), theme.secondary],
-    ["Longest streak", `${Number(contrib.longestStreak) || 0} days`, theme.accent],
+    ["Commits", String(Number(stats.commits) || 0), theme.accent5],
+    ["Pull requests", String(Number(stats.prs) || 0), theme.accent2],
+    ["Active days", String(Number(contrib.activeDays) || 0), theme.accent3],
+    ["Longest streak", `${Number(contrib.longestStreak) || 0} days`, theme.accent4],
   ];
-  const pillW = (1192 - 4 * 12) / 5;
+  const pillW = (1216 - 4 * 12) / 5;
   const pills = pillData
     .map(([label, value, color], i) => {
-      const x = 44 + i * (pillW + 12);
+      const x = x0 + i * (pillW + 12);
       return (
-        panel(theme, x, 228, pillW, 76, 16) +
-        text(x + 18, 256, label, { size: 11, weight: 600, fill: theme.subtext }) +
-        text(x + 18, 286, value, { size: 24, weight: 800, fill: color })
+        `<rect x="${fmt(x)}" y="232" width="${fmt(pillW)}" height="76" rx="18" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+        text(x + 18, 260, label, { size: 11, weight: 600, fill: theme.subtext }) +
+        text(x + 18, 290, value, { size: 24, weight: 800, fill: color })
       );
     })
     .join("");
 
-  const css = scene(["glide", "drift"], `.sk rect{}` + rampFillCss(theme));
+  const css = scene(["glide", "drift"], `.sk rect{width:${barW}px}` + rampFillCss(theme));
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    section(theme, 32, 1248, "ACTIVITY", "last 52 weeks") +
+    sectionHeader(theme, 32, 1248, "ACTIVITY", "last 52 weeks") +
     `<g class="sk">${barGroups.join("")}</g>` +
-    `<line x1="44" y1="${baselineY}" x2="1236" y2="${baselineY}" stroke="${theme.border}" stroke-width="1.2"/>` +
-    loop("drift", 0.2, pills) +
+    `<line x1="32" y1="${baselineY}" x2="1248" y2="${baselineY}" stroke="${theme.border}" stroke-width="1.5"/>` +
+    loop("drift", 0.25, pills) +
     `</g>`;
 
   return card(
@@ -445,7 +480,7 @@ export function streakCard(theme, { data }) {
 }
 
 // ---------------------------------------------------------------------------
-// Projects
+// Projects — one 630-wide card per live open project
 // ---------------------------------------------------------------------------
 export function projectSlug(name) {
   return String(name)
@@ -461,36 +496,47 @@ export function projectCards(theme, { data }) {
   return projects.slice(0, 4).map((project, i) => {
     const base = i * 0.12;
     const stars = Number(project.stars) || 0;
-    const allLines = wrapText(project.description || "", 560, 13);
+    const allLines = wrapText(project.description || "", 564, 13);
     const descLines = allLines.slice(0, 3);
     if (allLines.length > 3) descLines[2] = `${descLines[2].slice(0, -1)}…`;
 
+    const defs = `<defs>${grad("pg", [["0", theme.accent], ["1", theme.accent2]])}</defs>`;
+    const accentBar = loop(
+      "float",
+      0.05,
+      `<rect x="22" y="26" width="5" height="198" rx="2.5" fill="url(#pg)"/>`,
+    );
+
     const mainText =
-      text(40, 56, project.name, { size: 22, weight: 800, fill: theme.text }) +
-      descLines.map((line, li) => text(40, 92 + li * 20, line, { size: 13, fill: theme.subtext })).join("");
+      text(42, 54, project.name, { size: 22, weight: 800, fill: "url(#pg)" }) +
+      descLines
+        .map((line, li) => text(42, 90 + li * 20, line, { size: 13, fill: theme.subtext }))
+        .join("");
     const mainGroup = loop("drift", base, mainText);
 
     const starText = String(stars);
     const starW = textWidth(starText, 13);
     const pillW = 32 + starW + 12;
-    const pillX = 598 - pillW;
+    const pillX = 606 - pillW;
     const starSvg = loop(
       "tilt",
       base + 0.15,
-      panel(theme, pillX, 30, pillW, 28, 14) +
-        `<g transform="translate(${fmt(pillX + 12)},37) scale(${fmt(14 / 24)})"><path d="${STAR_PATH}" fill="${theme.accent}"/></g>` +
-        text(pillX + 32, 49, starText, { size: 13, weight: 700, fill: theme.text }),
+      `<rect x="${fmt(pillX)}" y="28" width="${fmt(pillW)}" height="28" rx="14" fill="${theme.tileBg}" stroke="${theme.tileBorder}"/>` +
+        `<g transform="translate(${fmt(pillX + 12)},35) scale(${fmt(14 / 24)})"><path d="${STAR_PATH}" fill="${theme.accent3}"/></g>` +
+        text(pillX + 32, 47, starText, { size: 13, weight: 700, fill: theme.text }),
     );
 
-    let tagX = 40;
+    let tagX = 42;
     const tagParts = [];
     (project.tags || []).slice(0, 4).forEach((tag, ti) => {
       const w = Math.ceil(textWidth(tag, 11) + 22);
-      if (tagX + w > 598) return;
-      const color = ti === 0 ? theme.accent : theme.secondary;
+      if (tagX + w > 606) return;
+      const color = theme.seg[ti % theme.seg.length];
       tagParts.push(
-        panel(theme, tagX, 186, w, 28, 14) +
-          text(tagX + w / 2, 204, tag, { size: 11, fill: color, anchor: "middle" }),
+        `<g transform="translate(${fmt(tagX)},184)">` +
+          `<rect width="${w}" height="28" rx="14" fill="${theme.tileBg}" stroke="${color}"/>` +
+          text(w / 2, 18, tag, { size: 11, fill: theme.text, anchor: "middle" }) +
+          `</g>`,
       );
       tagX += w + 8;
     });
@@ -498,17 +544,8 @@ export function projectCards(theme, { data }) {
 
     const loops = tagParts.length ? ["float", "drift", "tilt", "glide"] : ["float", "drift", "tilt"];
     const css = scene(loops);
-    const body =
-      `<g class="scene">` +
-      defs(theme, "g") +
-      bg(theme, W, H) +
-      panel(theme, 16, 16, 598, 218, 20) +
-      loop("float", 0.05, `<rect x="28" y="30" width="4" height="190" rx="2" fill="url(#g-accent)"/>`) +
-      mainGroup +
-      starSvg +
-      tagsSvg +
-      `</g>`;
 
+    const body = `<g class="scene">${defs}${accentBar}${mainGroup}${starSvg}${tagsSvg}</g>`;
     return card(
       `project-${projectSlug(project.name)}`,
       W,
@@ -521,23 +558,22 @@ export function projectCards(theme, { data }) {
 }
 
 // ---------------------------------------------------------------------------
-// Links
+// Links — 305-wide colour tiles with breathing icons
 // ---------------------------------------------------------------------------
 export function linkCards(theme, { config, icons }) {
   const W = 305;
   const H = 112;
   return (config.links || []).map((link, i) => {
-    const color = i % 2 === 0 ? theme.secondary : theme.accent;
+    const color = theme.seg[i % theme.seg.length];
     const tile = loop(
       "breathe",
       i * 0.16,
-      panel(theme, 22, 30, 48, 48, 14) +
-        `<rect x="29" y="37" width="34" height="34" rx="10" fill="${theme.card}" fill-opacity="0.35"/>` +
-        icon(link.slug, icons, 34, 42, 24, color),
+      `<rect x="18" y="34" width="44" height="44" rx="14" fill="${color}"/>` +
+        icon(link.slug, icons, 28, 44, 24, theme.card),
     );
     const label =
-      text(84, 52, link.label, { size: 15, weight: 700, fill: theme.text }) +
-      text(84, 74, link.value, { size: 12, fill: theme.subtext });
+      text(78, 54, link.label, { size: 15, weight: 700, fill: theme.text }) +
+      text(78, 76, link.value, { size: 12, fill: theme.subtext });
     const arrow = loop(
       "glide",
       i * 0.16 + 0.12,
@@ -546,46 +582,68 @@ export function linkCards(theme, { config, icons }) {
     const css = scene(["breathe", "glide"]);
     const body =
       `<g class="scene">` +
-      defs(theme, "g") +
-      bg(theme, W, H) +
-      panel(theme, 10, 10, 285, 92, 18) +
       tile +
       label +
-      `<g transform="translate(258,42)">${arrow}</g>` +
+      `<g transform="translate(264,42)">${arrow}</g>` +
       `</g>`;
     return card(`link-${link.slug}`, W, H, `${link.label}: ${link.value}`, css, body);
   });
 }
 
 // ---------------------------------------------------------------------------
-// Footer
+// Footer — 28 coloured blocks in 7 drifting groups + gradient signature
 // ---------------------------------------------------------------------------
 export function footerCard(theme, { config }) {
   const W = 1280;
   const H = 150;
-  const startX = 96;
+  const startX = 94;
   const step = 40;
   const groups = [];
   for (let g = 0; g < 7; g++) {
     const rects = [];
     for (let j = 0; j < 4; j++) {
       const i = g * 4 + j;
-      const color = i % 5 === 0 ? theme.accent : theme.secondary;
-      rects.push(`<rect x="${startX + i * step}" y="28" width="10" height="10" rx="3" fill="${color}" fill-opacity="${i % 2 ? "0.55" : "0.9"}"/>`);
+      const color = theme.seg[i % theme.seg.length];
+      rects.push(
+        `<rect x="${startX + i * step}" y="26" width="12" height="12" rx="3" fill="${color}"/>`,
+      );
     }
     groups.push(loop("float", g * 0.12, rects.join("")));
   }
 
+  const defs = `<defs>${grad("fg", [["0", theme.accent], ["0.5", theme.accent5], ["1", theme.accent2]])}</defs>`;
   const css = scene(["float", "drift"]);
   const body =
     `<g class="scene">` +
-    defs(theme, "g") +
-    bg(theme, W, H) +
-    panel(theme, 32, 18, 1216, 114, 20) +
+    defs +
     groups.join("") +
-    loop("drift", 0.25, text(640, 84, `${config.fullName} · ${config.site}`, { size: 18, weight: 800, fill: theme.text, anchor: "middle" })) +
-    loop("float", 0.4, text(640, 110, `${config.location} · ${config.role}`, { size: 12, fill: theme.subtext, anchor: "middle" })) +
+    loop(
+      "drift",
+      0.25,
+      text(640, 84, `${config.fullName} · ${config.site}`, {
+        size: 18,
+        weight: 800,
+        fill: "url(#fg)",
+        anchor: "middle",
+      }),
+    ) +
+    loop(
+      "float",
+      0.4,
+      text(640, 112, `${config.location} · ${config.role}`, {
+        size: 12,
+        fill: theme.subtext,
+        anchor: "middle",
+      }),
+    ) +
     `</g>`;
 
-  return card("footer", W, H, `${config.fullName} · ${config.site} · ${config.location}`, css, body);
+  return card(
+    "footer",
+    W,
+    H,
+    `${config.fullName} · ${config.site} · ${config.location}`,
+    css,
+    body,
+  );
 }
