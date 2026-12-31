@@ -28,7 +28,7 @@
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg">
-    <img src="profile/cards/languages-light.svg" alt="Languages by bytes: JavaScript 75.9%, TypeScript 23.8%, Dockerfile 0.3%" width="49%">
+    <img src="profile/cards/languages-light.svg" alt="Languages by bytes: JavaScript 75.2%, TypeScript 24.5%, Dockerfile 0.3%" width="49%">
   </picture>
 </p>
 
