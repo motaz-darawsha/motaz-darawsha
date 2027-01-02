@@ -35,7 +35,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg">
-    <img src="profile/cards/streak-light.svg" alt="122 contributions in the last 52 weeks. Longest streak 5 days." width="100%">
+    <img src="profile/cards/streak-light.svg" alt="128 contributions in the last 52 weeks. Longest streak 5 days." width="100%">
   </picture>
 </p>
 
